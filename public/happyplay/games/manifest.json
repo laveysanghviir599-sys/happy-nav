@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "games": [
+    {
+      "id": "orbit",
+      "file": "orbit.html",
+      "title": "星环四连",
+      "desc": "你执金色，选一列投下星球，先连成四颗获胜。",
+      "tag": "示例",
+      "example": true,
+      "kept": true,
+      "addedAt": 1765900000000
+    },
+    {
+      "id": "word-duel",
+      "file": "word-duel.html",
+      "title": "暗词对猜",
+      "desc": "轮流提问、藏词、记分和重赛，和队友互相猜出对方的词。",
+      "tag": "示例",
+      "example": true,
+      "kept": true,
+      "addedAt": 1765900000000
+    },
+    {
+      "id": "collector",
+      "file": "collector.html",
+      "title": "潮汐邮局",
+      "desc": "实时队友一起捡包裹、送信，还能在队友频道聊策略。",
+      "tag": "示例",
+      "example": true,
+      "kept": true,
+      "addedAt": 1765900000000
+    }
+  ]
+}

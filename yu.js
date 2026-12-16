@@ -119,7 +119,7 @@ module.exports = function createYu(ctx) {
   function loadRoom(code) {
     let r = rooms.get(code);
     if (r) return r;
-    r = { code, users: [], msgs: [], stickers: [], kaomojis: [], rev: 1, seq: 0,
+    r = { code, users: [], msgs: [], stickers: [], kaomojis: [], rev: 1, seq: 0, pidUid: {},
       lastAt: Date.now(), subs: new Set(), peerSig: '' };
     try {
       const f = roomPath(code);
@@ -128,6 +128,7 @@ module.exports = function createYu(ctx) {
         r.msgs = Array.isArray(j.msgs) ? j.msgs.slice(-MSG_KEEP) : [];
         r.stickers = Array.isArray(j.stickers) ? j.stickers.slice(-STK_KEEP) : [];
         r.kaomojis = Array.isArray(j.kaomojis) ? j.kaomojis.slice(-KAO_KEEP) : [];
+        r.pidUid = (j.pidUid && typeof j.pidUid === 'object') ? j.pidUid : {};
         r.seq = r.msgs.reduce((m, x) => Math.max(m, x.id || 0), 0);
         r.rev = r.seq + 1;
       }
@@ -143,13 +144,32 @@ module.exports = function createYu(ctx) {
       try {
         fs.writeFileSync(roomPath(r.code), JSON.stringify({
           code: r.code, msgs: r.msgs.slice(-MSG_KEEP),
-          stickers: r.stickers.slice(-STK_KEEP), kaomojis: r.kaomojis.slice(-KAO_KEEP)
+          stickers: r.stickers.slice(-STK_KEEP), kaomojis: r.kaomojis.slice(-KAO_KEEP),
+          pidUid: r.pidUid || {}
         }));
       } catch (e) { console.error('[yu save]', r.code, e.message); }
     }, 900));
   }
 
   function cleanStr(s, n) { return String(s == null ? '' : s).replace(/[\u0000-\u001f]/g, '').slice(0, n || 200); }
+
+  /* ---------- 身份归属（2026-12-13：改成按账号 uid 认人） ----------
+   * 老逻辑把浏览器 PID 当人：换一台电脑就是新 PID，于是自己以前的消息全被画到左边，
+   * 成员表里同一个人出现两次。现在登录用户的 pid 一律绑到账号 uid，判断「是不是我
+   * 发的」看 uid，不看 PID；没登录的（手机壳 ?code=、yufish 的 dsh-fish）保持原样。 */
+  function reqUid(req) {
+    try { return (AUTH && AUTH.uidOf) ? String(AUTH.uidOf(req) || '') : ''; } catch (e) { return ''; }
+  }
+  function uidOfPid(r, pid) { return (pid && r.pidUid && r.pidUid[pid]) || ''; }
+  function bindUid(r, pid, uid) {
+    if (!pid || !uid) return '';
+    uid = String(uid);
+    if (!r.pidUid) r.pidUid = {};
+    r.pidUid[pid] = uid;
+    const u = r.users.find(x => x.pid === pid);
+    if (u) u.uid = uid;
+    return uid;
+  }
   /* 「在线」判定窗口。原来是 15 秒 —— 她每隔十几秒才动一次（说话中 / 发呆中来回切），
    * 15 秒的窗口会把「暂时离开」和「在线」交替刷出来，用户看到的就是「状态一直在跳」。
    * 现在放宽到 45 秒，和 act 的有效期（actOf 里的 45000）对齐：
@@ -163,19 +183,21 @@ module.exports = function createYu(ctx) {
     return Date.now() - Number(u.actAt || 0) < 45000 ? String(u.act) : '';
   }
   function peerOf(r, me) {
-    const p = r.users.find(u => u.pid !== me.pid);
+    /* 同一账号的另一台设备不算「对方」，否则电脑上会把手机当成小鱼 */
+    const p = r.users.find(u => u.pid !== me.pid && !(me.uid && u.uid === me.uid));
     if (!p) return null;
     return { name: p.name, avatar: p.avatar || '🐟', bubble: p.bubble || '', online: Date.now() - p.lastSeen < ONLINE_MS, seat: p.seat, act: actOf(p) };
   }
   function publicUser(u) {
     return { name: u.name, avatar: u.avatar || '🐟', bubble: u.bubble || '', fontSize: u.fontSize || 0,
-      seat: u.seat, online: Date.now() - u.lastSeen < ONLINE_MS, act: actOf(u) };
+      seat: u.seat, online: Date.now() - u.lastSeen < ONLINE_MS, act: actOf(u), uid: u.uid || '' };
   }
   function broadcast(r, ev, data) {
     const payload = 'event: ' + ev + '\ndata: ' + JSON.stringify(data) + '\n\n';
     for (const s of r.subs) { try { s.res.write(payload); } catch (e) {} }
   }
   function push(r, msg) {
+    if (!msg.uid && msg.pid) msg.uid = uidOfPid(r, msg.pid);
     msg.id = ++r.seq;
     msg.at = Date.now();
     r.msgs.push(msg);
@@ -291,6 +313,7 @@ module.exports = function createYu(ctx) {
       if (!CODE_RE.test(code)) return json(res, { error: '房间号只能是 1–12 位字母、数字、下划线或横杠' });
       if (!pid) return json(res, { error: '缺少客户端标识，刷新一下再试' });
       const r = loadRoom(code);
+      const reqUidVal = reqUid(req);
       let me = r.users.find(x => x.pid === pid), fresh = false;
       if (me) {
         me.name = cleanStr(b.name || me.name || '小鱼', 12) || '小鱼';
@@ -307,18 +330,21 @@ module.exports = function createYu(ctx) {
         if (r.users.length >= MAX_MEMBERS) return json(res, { error: '这间屋已经满了，等一下再进', full: true });
         me = { pid, name: cleanStr(b.name, 12) || '小鱼', avatar: cleanStr(b.avatar, 120) || '🐟',
           bubble: cleanStr(b.bubble, 24), fontSize: Number(b.fontSize) || 0,
-          seat: r.users.length, lastSeen: Date.now(), hits: [] };
+          seat: r.users.length, lastSeen: Date.now(), hits: [], uid: '' };
         r.users.push(me); fresh = true;
         /* 机器人（yufish.js 的 YU_BOT_PID=dsh-fish）自己重连不播报：
            每次 pm2 restart wanxiang 都会让它重连进房，播报一次就攒一条
            「小鱼 游进了房间」，把老板的房间刷成系统提示墙。人类照旧播报。 */
         if (pid !== 'dsh-fish') push(r, { type: 'sys', text: `${me.name} 游进了房间` });
       }
+      const myUid = bindUid(r, pid, reqUidVal) || me.uid || '';
+      me.uid = myUid;
       r.lastAt = Date.now(); r.rev++;
       broadcast(r, 'members', { members: r.users.map(publicUser) });
       return json(res, { ok: true, code, seat: me.seat, me: publicUser(me), peer: peerOf(r, me),
         members: r.users.map(publicUser), msgs: r.msgs, stickers: r.stickers,
-        kaomojis: r.kaomojis, rev: r.rev, maxUpload: MAX_UPLOAD, fresh });
+        kaomojis: r.kaomojis, rev: r.rev, maxUpload: MAX_UPLOAD, fresh,
+        myUid: myUid, uidMap: r.pidUid });
     }
     /* ---------- [EXTERNAL-DEP · TTS] 文字转语音 ----------
      * POST /api/yu/tts  { code, pid, text, voice? }
@@ -480,19 +506,23 @@ module.exports = function createYu(ctx) {
 
     if (p === '/api/yu/state') {
       const r = loadRoom(resolveCode(req, u));
-      const me = r.users.find(x => x.pid === cleanStr(u.searchParams.get('pid'), 40));
+      const pid = cleanStr(u.searchParams.get('pid'), 40);
+      const me = r.users.find(x => x.pid === pid);
       if (!me) return json(res, { needJoin: true });
       me.lastSeen = Date.now();
+      const myUid = bindUid(r, pid, reqUid(req)) || me.uid || '';
       const since = Number(u.searchParams.get('since') || 0);
       return json(res, { ok: true, rev: r.rev, peer: peerOf(r, me), members: r.users.map(publicUser),
-        msgs: r.msgs.filter(m => m.id > since), stickers: r.stickers, kaomojis: r.kaomojis });
+        msgs: r.msgs.filter(m => m.id > since), stickers: r.stickers, kaomojis: r.kaomojis,
+        myUid: myUid, uidMap: r.pidUid });
     }
 
     if (p === '/api/yu/ping') {
       const b = await readBody(req);
       const r = loadRoom(resolveCode(req, u, b.code));
-      const me = r.users.find(x => x.pid === cleanStr(b.pid, 40));
-      if (me) me.lastSeen = Date.now();
+      const pid = cleanStr(b.pid, 40);
+      const me = r.users.find(x => x.pid === pid);
+      if (me) { me.lastSeen = Date.now(); bindUid(r, pid, reqUid(req)); }
       return json(res, { ok: true, peer: me ? peerOf(r, me) : null });
     }
 
@@ -542,8 +572,10 @@ module.exports = function createYu(ctx) {
        * 它不挂用户身份——不校验 pid、不参与在线状态、不推 peer，
        * 只在有新消息时推 msgs。这样后台守着也不会把用户顶成两个人。 */
       const bg = u.searchParams.get('bg') === '1';
-      const me = bg ? null : r.users.find(x => x.pid === cleanStr(u.searchParams.get('pid'), 40));
+      const pid = cleanStr(u.searchParams.get('pid'), 40);
+      const me = bg ? null : r.users.find(x => x.pid === pid);
       if (!bg && !me) return json(res, { needJoin: true });
+      if (me) bindUid(r, pid, reqUid(req));
       const since = Number(u.searchParams.get('since') || 0);
       res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8',
         'Cache-Control': 'no-cache', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
@@ -553,8 +585,9 @@ module.exports = function createYu(ctx) {
       r.subs.add(sub);
       res.write('event: hello\ndata: ' + JSON.stringify(me
         ? { seat: me.seat, peer: peerOf(r, me), members: r.users.map(publicUser),
-            stickers: r.stickers, kaomojis: r.kaomojis }
-        : { bg: true, lastId: sub.lastId, code: r.code }) + '\n\n');
+            stickers: r.stickers, kaomojis: r.kaomojis,
+            myUid: me.uid || '', uidMap: r.pidUid }
+        : { bg: true, lastId: sub.lastId, code: r.code, uidMap: r.pidUid }) + '\n\n');
       /* msgs 事件由 push() 直接广播；这里只兜底补发断线期间漏掉的 */
       const tick = setInterval(() => {
         try {
@@ -595,5 +628,33 @@ module.exports = function createYu(ctx) {
     }
   }, 2000).unref();
 
-  return { api, file };
+  /* [HAPPYPLAY] 往房间里推一张小卡片（2026-12-16 新增）
+     给小鱼（dsh 插件 / 本机接口）用：type:'card' 的消息在页面里渲染成可点的小卡片，
+     点开直接进入自建游戏页或联机房间。只写一条普通消息，不改动已有聊天记录。 */
+  function pushCard(rawCode, card, sender) {
+    const raw = cleanStr(rawCode || '0000', 12).trim().toUpperCase() || '0000';
+    const code = canonCode(raw);
+    if (!CODE_RE.test(code)) return null;
+    const r = loadRoom(code);
+    const pid = cleanStr((sender && sender.pid) || 'dsh-fish', 40) || 'dsh-fish';
+    const member = r.users.find(x => x.pid === pid);
+    const base = member
+      ? { name: member.name, pid: member.pid, seat: member.seat, avatar: member.avatar || '🐟',
+          bubble: member.bubble || '', fontSize: member.fontSize || 0 }
+      : { name: cleanStr((sender && sender.name) || '小鱼', 12) || '小鱼', pid, seat: 9,
+          avatar: cleanStr((sender && sender.avatar) || '🐟', 120), bubble: '', fontSize: 0 };
+    const title = cleanStr(card && card.title, 30).trim() || '自建游戏';
+    const desc = cleanStr(card && card.desc, 100).trim();
+    let url = String((card && card.url) || '');
+    if (!/^\/(?!\/)[A-Za-z0-9_\-/.?=&%]*$/.test(url)) url = '/play';
+    const m = Object.assign({}, base, {
+      type: 'card', title, desc, url,
+      gameId: cleanStr(card && card.gameId, 40),
+      live: !!(card && card.live),
+      room: cleanStr(card && card.room, 48),
+    });
+    return push(r, m);
+  }
+
+  return { api, file, pushCard };
 };

@@ -141,6 +141,9 @@ const AUTH = require('./auth.js')({ DATA, json, send, readBody });
 /* 「与鱼」：独立房间与附件区，不改动原聊天室 */
 const YU = require('./yu.js')({ DATA, MAX_UPLOAD, json, send, readBody, readRaw, normCode, AUTH });
 
+/* 「HappyPlay 自建小游戏」（2026-12-16 新增）：游戏库 / 与鱼小卡片 / 和 AI 联机房间 */
+const HP = require('./happyplay.js')({ DATA, PUBLIC, json, send, readBody, AUTH, YU, isLocal: isLocalReq });
+
 /* 「心有灵犀」联机：独立房间服务；同屏玩法完全不走这里 */
 const LX = require('./lx.js')({ DATA, json, readBody, normCode, AUTH });
 
@@ -1329,11 +1332,14 @@ const PAGE_PATHS = new Set([
   '/survivor', '/survivor/', '/survivor/index.html',
   '/soup', '/soup/', '/soup/index.html',
   '/guess', '/guess/', '/guess/index.html',
+  '/play', '/play/', '/play/index.html',
   '/account', '/account.html',
   '/admin', '/admin.html'
 ]);
+/* HappyPlay 联机房间页面：/<48位十六进制>/（形如 /a1b2…/），和页面一样要登录 */
+const HP_ROOM_PATH_RE = /^\/[0-9a-f]{48}$/;
 function isPagePath(p) {
-  return PAGE_PATHS.has(p) || /\.html$/i.test(p);
+  return PAGE_PATHS.has(p) || /\.html$/i.test(p) || HP_ROOM_PATH_RE.test(p);
 }
 /* 本机常驻服务（yufish / agent-bot 各场景）的免登录白名单：
    它们固定用 127.0.0.1、不带 cookie 调各类功能接口，拦了就会哑掉。
@@ -1343,7 +1349,7 @@ const LOCAL_SERVICE_API = [
   '/api/yu/', '/api/room/', '/api/go/', '/api/lx/',
   '/api/action', '/api/join', '/api/act', '/api/state',
   '/api/restart', '/api/stream', '/api/chat', '/api/mood', '/api/codex',
-  '/api/survivor/', '/api/soup/', '/api/guess/'
+  '/api/survivor/', '/api/soup/', '/api/guess/', '/api/hp/'
 ];
 function isTrustedLocalApi(req, p) {
   if (!isLocalReq(req)) return false;
@@ -1408,7 +1414,9 @@ const PERM_PAGE_MAP = new Map([
   /* 2026-11-28 新增小游戏：games 开关统一管 */
   ['/survivor', 'games'], ['/survivor/index.html', 'games'],
   ['/soup', 'games'], ['/soup/index.html', 'games'],
-  ['/guess', 'games'], ['/guess/index.html', 'games']
+  ['/guess', 'games'], ['/guess/index.html', 'games'],
+  /* 2026-12-16 新增自建小游戏页：games 开关统一管 */
+  ['/play', 'games'], ['/play/', 'games'], ['/play/index.html', 'games']
 ]);
 const PERM_API_MAP = [
   ['/api/yu/', 'yu'],
@@ -1419,11 +1427,12 @@ const PERM_API_MAP = [
   ['/api/state', 'games'], ['/api/restart', 'games'], ['/api/stream', 'games'],
   ['/api/chat', 'chat'], ['/api/codex', 'games'],
   ['/api/survivor/', 'games'], ['/api/soup/', 'games'],
-  ['/api/guess/', 'games']
+  ['/api/guess/', 'games'], ['/api/hp/', 'games']
 ];
 function permNeedOf(p) {
   const pageKey = PERM_PAGE_MAP.get(p);
   if (pageKey) return pageKey;
+  if (HP_ROOM_PATH_RE.test(p)) return 'games';
   if (!p.startsWith('/api/')) return '';
   for (const rule of PERM_API_MAP) {
     if (p === rule[0] || p.startsWith(rule[0])) return rule[1];
@@ -1504,6 +1513,31 @@ const server = http.createServer(safe(async (req, res) => {
   if (p === '/soup' || p === '/soup/index.html') return serveStatic(res, path.join('soup', 'index.html'));
   if (p === '/guess' || p === '/guess/index.html') return serveStatic(res, path.join('guess', 'index.html'));
   if (p === '/survivor' || p === '/survivor/index.html') return serveStatic(res, path.join('survivor', 'index.html'));
+
+  /* ---------- HappyPlay 自建小游戏（2026-12-16 新增） ---------- */
+  if (p === '/play' || p === '/play/index.html') return serveStatic(res, path.join('happyplay', 'index.html'));
+  /* 直接玩某个游戏（离线模式），以及和小鱼联机的房间页面 /<48hex>/ */
+  if (p.startsWith('/hp/game/')) {
+    if (!AUTH.userOf(req) && !isLocalReq(req)) {
+      return AUTH.redirect(res, '/login.html?next=' + encodeURIComponent(u.pathname + (u.search || '')));
+    }
+    return HP.serveGame(req, res, u, p);
+  }
+  if (HP.ROOM_RE.test(p.slice(1))) {
+    /* 没带尾斜杠时游戏页里的相对路径 sync 会解析错，补一个 301 */
+    if (!u.pathname.endsWith('/')) {
+      res.writeHead(301, { Location: '/' + p.slice(1) + '/' + (u.search || '') });
+      return res.end();
+    }
+    return HP.proxyRoom(req, res, p.slice(1));
+  }
+  if (/^\/[0-9a-f]{48}\/(sync|leave|game\.html)$/.test(p)) {
+    if (!AUTH.userOf(req) && !isLocalReq(req)) {
+      if (req.method === 'POST') return send(res, 401, JSON.stringify({ error: '请先登录' }), 'application/json; charset=utf-8');
+      return AUTH.redirect(res, '/login.html?next=' + encodeURIComponent(u.pathname + (u.search || '')));
+    }
+    return HP.proxyRoom(req, res, p.slice(1, 49));
+  }
 
   /* ---------- 背景音乐：单独给长缓存 ----------
    * 全局默认是 no-store（页面要即时更新），但 mp3 一首 2MB，
@@ -1606,6 +1640,9 @@ const server = http.createServer(safe(async (req, res) => {
 
   /* ---------- 「与鱼」API ---------- */
   if (p.startsWith('/api/yu/')) return YU.api(req, res, u, p);
+
+  /* ---------- HappyPlay 自建小游戏 API：游戏库 / 小卡片 / 联机房间控制 ---------- */
+  if (p.startsWith('/api/hp/')) return HP.api(req, res, u, p);
 
   /* ---------- 「心有灵犀」联机 API（patch2 新增） ---------- */
   if (p.startsWith('/api/lx/')) return LX.api(req, res, u, p);
@@ -2586,6 +2623,7 @@ server.listen(PORT, HOST, () => {
   console.log(`     并肩割草：/survivor（AI 适配器 /api/survivor/*，联机 /api/survivor/room/*）`);
   console.log(`     海龟汤：/soup（主持人 + 多参与者，接口 /api/soup/*）`);
   console.log(`     猜词：/guess（两人轮流提问 / 猜词，接口 /api/guess/*）`);
+  console.log(`     自建小游戏：/play（与鱼小卡片 + 和 AI 联机，接口 /api/hp/*）`);
   console.log(`     上传图片：单文件最大 ${Math.round(MAX_UPLOAD / 1048576)}MB，存在 ${UPLOADS}`);
   if (DEEPSEEK_KEY) {
     console.log(`     AI 助手：${FMT} 格式，模型 ${DEEPSEEK_MODEL}（已读取到密钥）`);

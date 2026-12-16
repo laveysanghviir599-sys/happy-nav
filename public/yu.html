@@ -154,6 +154,19 @@ header{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:11px 16px;
 .bub.voice{display:flex;align-items:center;gap:9px;min-width:190px;}
 .bub.voice audio{height:34px;max-width:min(230px,52vw);}
 .bub.voice .dur{font-size:10.5px;opacity:.8;white-space:nowrap;}
+/* HappyPlay 小卡片：点开进入自建游戏页或联机房间 */
+.bub.card{display:flex;align-items:center;gap:11px;min-width:210px;max-width:min(330px,74vw);
+  text-decoration:none;color:inherit;cursor:pointer;transition:border-color .15s,transform .15s;}
+.bub.card:hover{border-color:var(--accent);transform:translateY(-1px);}
+.bub.card .ci{width:38px;height:38px;flex:0 0 auto;border-radius:11px;background:rgba(47,127,140,.12);
+  display:grid;place-items:center;font-size:19px;}
+.bub.card .ct{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.bub.card .ct b{font-size:13.5px;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.bub.card .ct small{font-size:11px;line-height:1.45;opacity:.78;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.bub.card .cgo{flex:0 0 auto;font-size:11px;font-weight:600;padding:5px 9px;border-radius:8px;
+  background:rgba(47,127,140,.12);color:var(--accent);white-space:nowrap;}
+.msg.me .bub.card .ci{background:rgba(255,255,255,.2);}
+.msg.me .bub.card .cgo{background:rgba(255,255,255,.2);color:#fff;}
 .sys{text-align:center;font-size:11px;color:var(--ink3);margin:12px 0 18px;}
 .sys span{background:var(--paper2);border:1px solid var(--line);border-radius:99px;padding:4px 11px;}
 .empty{text-align:center;color:var(--ink3);font-size:12.5px;line-height:2;padding:40px 10px;}
@@ -656,6 +669,9 @@ var PID=ls('yu_pid','');
 if(!PID){PID='yu'+Math.random().toString(36).slice(2)+Date.now().toString(36);save('yu_pid',PID);}
 var PROFILE=ls('yu_profile',{name:'',avatar:'🐟',bubble:'',fontSize:0});
 var CODE='',SEAT=-1,ME=null,PEER=null,MEMBERS=[],STICKERS=[];
+/* 账号 uid 认人：登录后自己的历史、自己发的消息按 uid 判定，不再按浏览器 PID。
+   UIDMAP 是服务端给的 pid→uid 映射，老消息只有 pid，靠它归位。 */
+var MYUID=ls('yu_uid',''),UIDMAP={};
 var lastId=0,seen={},es=null,pollT=null,pingT=null,MAX_UP=10*1048576,atBottom=true;
 var PANEL='',FACE_TAB='face';
 var theme=ls('yu_theme','')|| (localStorage.getItem('wnav_bg')||'white');
@@ -723,6 +739,7 @@ function bootFail(t){
 function loadAccountProfile(){
   return fetch('/api/auth/me',{credentials:'same-origin'}).then(function(x){return x.json();}).then(function(me){
     if(me&&me.ok){
+      if(me.uid){MYUID=String(me.uid);save('yu_uid',MYUID);}
       PROFILE.name=me.name||PROFILE.name;
       PROFILE.avatar=me.avatar||PROFILE.avatar||'🐟';
       save('yu_profile',PROFILE);
@@ -730,6 +747,9 @@ function loadAccountProfile(){
   }).catch(function(){});
 }
 
+/* 这条消息是不是我发的：登录态按账号 uid，没登录才退回浏览器 PID */
+function msgUid(m){return (m&&m.uid)?String(m.uid):(m&&m.pid?(UIDMAP[m.pid]||''):'');}
+function isMine(m){if(!m)return false;if(MYUID&&msgUid(m)===MYUID)return true;return m.pid===PID;}
 async function enterRoom(){
   try{
     var payload={pid:PID,name:PROFILE.name||'老板',avatar:PROFILE.avatar||'🐟',bubble:PROFILE.bubble||'',fontSize:PROFILE.fontSize||0};
@@ -738,6 +758,8 @@ async function enterRoom(){
       body:JSON.stringify(payload)}).then(x=>x.json());
     if(r.error){bootFail(r.error);return;}
     CODE=r.code;SEAT=r.seat;ME=r.me;PEER=r.peer;MEMBERS=r.members;STICKERS=r.stickers||[];
+    if(r.myUid){MYUID=String(r.myUid);save('yu_uid',MYUID);}
+    if(r.uidMap)UIDMAP=r.uidMap;
     MAX_UP=r.maxUpload||MAX_UP;
     PROFILE.name=r.me.name;PROFILE.avatar=r.me.avatar;PROFILE.bubble=r.me.bubble||'';PROFILE.fontSize=r.me.fontSize||0;
     save('yu_profile',PROFILE);
@@ -764,6 +786,7 @@ function connect(){
   if(es)try{es.close();}catch(e){}
   es=new EventSource('/api/yu/stream?code='+encodeURIComponent(CODE)+'&pid='+encodeURIComponent(PID)+'&since='+lastId);
   es.addEventListener('hello',function(e){var d=JSON.parse(e.data);PEER=d.peer;MEMBERS=d.members||MEMBERS;
+    if(d.uidMap)UIDMAP=d.uidMap;if(d.myUid){MYUID=String(d.myUid);save('yu_uid',MYUID);}
     STICKERS=d.stickers||STICKERS;paintPeer();paintMembers();paintStats();if(PANEL)drawPanel();});
   es.addEventListener('msgs',function(e){var d=JSON.parse(e.data);(d.msgs||[]).forEach(ingest);loadMood();});
   /* [BRIDGE] 撤回：DSH 发了中间态又撤回时会推这个事件。
@@ -796,6 +819,7 @@ function connect(){
       (d.msgs||[]).forEach(ingest);
       if(d.stickers&&JSON.stringify(d.stickers)!==JSON.stringify(STICKERS)){STICKERS=d.stickers;paintStats();
         if(PANEL==='face'&&FACE_TAB==='coll')drawPanel();}
+      if(d.uidMap)UIDMAP=d.uidMap;
       PEER=d.peer;paintPeer();
     }catch(e){}
   },3000);
@@ -834,9 +858,16 @@ function paintMe(){
   $('avNow').textContent='当前：'+(/^\/yu-f\//.test(PROFILE.avatar)?'自定义图片':PROFILE.avatar);
 }
 function paintMembers(){
-  var box=$('members');
-  box.innerHTML=MEMBERS.map(function(u){
-    return '<div class="mrow">'+avHTML(u.avatar)+'<span class="nm">'+esc(u.name)+(u.seat===SEAT?'（我）':'')+'</span>'+
+  var box=$('members'),list=[],seenKey={};
+  /* 同一账号的手机和电脑算一个人：按 uid 合并，只留一行，在线取并集 */
+  MEMBERS.forEach(function(u){
+    var key=u.uid?('u:'+u.uid):('p:'+(u.seat!=null?u.seat:u.name));
+    if(seenKey[key]){if(u.online)seenKey[key].online=true;return;}
+    seenKey[key]=u;list.push(u);
+  });
+  box.innerHTML=list.map(function(u){
+    var mine=(MYUID&&u.uid&&String(u.uid)===MYUID)||u.seat===SEAT;
+    return '<div class="mrow">'+avHTML(u.avatar)+'<span class="nm">'+esc(u.name)+(mine?'（我）':'')+'</span>'+
       '<span class="dot '+(u.online?'on':'')+'"></span></div>';
   }).join('')||'<div class="mrow"><span class="nm" style="color:var(--ink3)">只有你一个人</span></div>';
 }
@@ -864,7 +895,7 @@ $('jump').onclick=function(){scrollBottom(true);};
 
 function renderMsg(m){
   if(m.type==='sys')return '<div class="sys"><span>'+esc(m.text)+' · '+hhmm(m.at)+'</span></div>';
-  var me=m.pid===PID,inner='';
+  var me=isMine(m),inner='';
   if(m.type==='text'){
     inner='<div class="bub '+(m.sub==='kaomoji'?'kao':'')+'" style="'+bubbleStyle(m)+'">'+esc(m.text)+'</div>';
   }else if(m.type==='emoji'){
@@ -880,6 +911,12 @@ function renderMsg(m){
   }else if(m.type==='voice'){
     inner='<div class="bub voice" style="'+bubbleStyle(m)+'"><span>🎤</span><audio controls preload="metadata" src="'+esc(m.url)+'"></audio>'+
       '<span class="dur">'+(m.dur?m.dur+'″':'语音')+'</span></div>';
+  }else if(m.type==='card'){
+    /* HappyPlay 小卡片：只允许站内相对路径，防止被塞外链 */
+    var cu=/^\/(?!\/)[A-Za-z0-9_\-/.?=&%]*$/.test(m.url||'')?m.url:'/play';
+    inner='<a class="bub card" href="'+esc(cu)+'"><span class="ci">'+(m.live?'🎮':'🧩')+'</span>'+
+      '<span class="ct"><b>'+esc(m.title||'自建游戏')+'</b><small>'+esc(m.desc||'')+'</small></span>'+
+      '<span class="cgo">'+(m.live?'联机':'去玩')+' →</span></a>';
   }else inner='<div class="bub">'+esc(m.text||'')+'</div>';
   return '<div class="msg'+(me?' me':'')+'" data-mid="'+esc(m.id)+'">'+avHTML(m.avatar)+
     '<div class="col"><div class="who">'+esc(m.name||'')+'<time>'+hhmm(m.at)+'</time></div>'+inner+'</div></div>';
@@ -892,7 +929,7 @@ function ingest(m){
   var stick=atBottom;
   box.insertAdjacentHTML('beforeend',renderMsg(m));
   if(stick)scrollBottom(true);else $('jump').classList.remove('hidden');
-  if(m.type!=='sys'&&m.pid!==PID&&window.YuPet)window.YuPet.peerMsg();
+  if(m.type!=='sys'&&!isMine(m)&&window.YuPet)window.YuPet.peerMsg();
 }
 function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>');}
 
@@ -945,6 +982,17 @@ async function sendText(){
   var ok=await send({type:'text',text:t});
   if(!ok)inp.value=t,autoGrow();
 }
+/* HappyPlay 自建页「自建 / 喊小鱼联机」把要求放 localStorage，这里自动填进输入框（不自动发送） */
+(function(){
+  try{
+    var d=localStorage.getItem('yu_draft');
+    if(!d)return;
+    localStorage.removeItem('yu_draft');
+    inp.value=d;autoGrow();
+    setTimeout(function(){try{inp.focus();}catch(e){}},180);
+    toast('已把草稿填进输入框，点发送交给小鱼');
+  }catch(e){}
+})();
 
 /* 图片 / 文件 */
 $('imgFile').addEventListener('change',async function(e){

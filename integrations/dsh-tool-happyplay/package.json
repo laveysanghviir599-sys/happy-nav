@@ -1,0 +1,21 @@
+{
+  "name": "dsh-tool-happyplay",
+  "version": "1.0.0",
+  "private": true,
+  "description": "与鱼侧 HappyPlay 自建小游戏工具：发小卡片、管理游戏库（保留/删除）、和老板联机对弈",
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "license": "MIT"
+}

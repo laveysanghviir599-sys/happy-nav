@@ -12,7 +12,7 @@
     "card-game",
     "gomoku"
   ],
-  "license": "AGPL-3.0-or-later",
+  "license": "PolyForm-Noncommercial-1.0.0",
   "engines": {
     "node": ">=18.0.0"
   },

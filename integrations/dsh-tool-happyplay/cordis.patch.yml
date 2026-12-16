@@ -1,0 +1,5 @@
+# dsh-tool-happyplay 的 profile 层
+# 纯 insert 块（与 dsh-tool-memory 同一套写法）；同一个插件只能插一次。
+- insert:
+  - id: tool-happyplay
+    name: 'dsh-tool-happyplay'

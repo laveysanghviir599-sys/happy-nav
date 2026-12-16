@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>星环四连 · HappyPlay</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#f5f3ff;background:radial-gradient(ellipse at 35% 30%,#252259,transparent 57%),#0c0e22;font:16px system-ui,"Microsoft YaHei",sans-serif;min-height:100vh}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(#ffffff65 1px,transparent 1.3px) 0 0/137px 171px,radial-gradient(#8886ff50 1px,transparent 1.4px) 49px 43px/97px 119px;z-index:-1}
+header,main{width:min(94%,1000px);margin:auto}
+header{display:flex;align-items:center;gap:11px;padding:24px 0;font-size:21px;font-weight:850;letter-spacing:-.7px;border-bottom:1px solid #ffffff17}
+header svg{width:38px}
+#mode{margin-left:auto;font-size:13px;font-weight:500;letter-spacing:1px;color:#79e4cf}
+#mode:before{content:'●';margin-right:8px}
+main{display:grid;grid-template-columns:1.8fr 1fr;gap:5%;align-items:center;padding:5vh 0}
+aside{grid-area:1/2}
+h1{font-size:clamp(34px,4vw,52px);letter-spacing:.05em;margin:6px 0 10px}
+small{font:700 12px monospace;letter-spacing:4px;color:#b4a4ff}
+p{color:#bcbcd6;line-height:1.75;margin:6px 0 24px;font-size:15px}
+#board{display:flex;padding:2%;border-radius:5%;background:linear-gradient(150deg,#535093,#2c2966);box-shadow:inset 0 2px #ada2ff77,0 10px #201e47,0 28px 60px #05071a66}
+button{font:inherit;cursor:pointer;color:inherit;border:none;background:transparent;touch-action:manipulation}
+button:disabled{cursor:default}
+.col{width:14.28571%;padding:0;display:flex;flex-direction:column;align-items:center;gap:0;border-radius:30px;color:#d4d1ff}
+.col:enabled:hover,.col:focus-visible{background:#adabff33;color:white}
+.col span{font:700 14px monospace;padding:6px 0}
+i{display:block;border-radius:50%;background:#151636;box-shadow:inset 0 5px 9px #070923aa,0 2px #c6bcff44;aspect-ratio:1;width:84%;margin:8%;position:relative}
+.a,.b{background:radial-gradient(circle at 35% 25%,#fff69d,#ffbe4e 55%,#ff8755);box-shadow:inset 0 -5px #a4432a55,0 3px 6px #100d39aa}
+.b{background:radial-gradient(circle at 35% 25%,#c1fffc,#60dfdc 55%,#2c98cc);box-shadow:inset 0 -5px #1261b366,0 3px 6px #100d39aa}
+.a:after,.b:after{content:"";position:absolute;inset:20%;border-radius:50%;border:2px solid #20134926}
+.b:after{border-radius:24%;transform:rotate(45deg);inset:25%}
+.win{outline:3px solid white;box-shadow:0 0 20px #fff}
+.last:before{content:"";position:absolute;inset:43%;border-radius:50%;background:#222141}
+.players{display:flex;gap:22px;margin:18px 0}
+.players b{display:flex;align-items:center;gap:9px}
+.players i{width:28px;margin:0}
+.panel{background:#232441;border:1px solid #49476a;border-radius:22px;padding:20px;margin:24px 0;overflow-wrap:anywhere}
+#status{font-size:21px;font-weight:bold}
+#say{color:#c3c4df;font-size:15px;margin-top:9px;line-height:1.6}
+#control{background:#d1c4ff;color:#231d48;font-weight:bold;padding:14px 20px;width:100%;border-radius:15px}
+#control:hover{background:#e4dcff}
+#art{width:100%;height:128px}
+@media(max-width:740px){
+header{padding:12px 0;font-size:18px}main{display:flex;flex-direction:column;padding:16px 0;gap:18px}
+aside{display:contents}#art,small{display:none}h1{font-size:29px;margin:0}p{margin:-12px 0 0;font-size:13px}
+.players{margin:0}.panel{order:2;margin:6px 0 0;width:100%;padding:14px}#board{order:1;width:min(100%,500px)}#control{order:3}
+}
+</style>
+<header><svg viewBox="0 0 40 36" fill="none"><circle cx="20" cy="18" r="13" fill="#b6a2ff"/><ellipse cx="20" cy="18" rx="20" ry="6" transform="rotate(-30 20 18)" stroke="#fff" stroke-width="2"/><circle cx="31" cy="6" r="4" fill="#ffcf68"/></svg>HappyPlay <span id="mode"></span></header>
+<main>
+<div id="board" aria-label="选择一列落子"></div>
+<aside>
+<svg id="art" viewBox="0 0 320 130" fill="none" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0.6" y2="1"><stop stop-color="#ffd28b"/><stop offset=".55" stop-color="#f691ad"/><stop offset="1" stop-color="#935eee"/></linearGradient><clipPath id="disc"><circle cx="150" cy="65" r="54"/></clipPath></defs>
+<g transform="rotate(-18 150 65)">
+<ellipse cx="150" cy="65" rx="124" ry="26" stroke="#998be3" stroke-width="3"/>
+<circle cx="150" cy="65" r="54" fill="url(#sky)"/>
+<g clip-path="url(#disc)" stroke="#ffe8b3" opacity=".37"><path d="M90 33Q130 53 210 28M90 52Q170 69 220 40M100 85Q160 111 210 78" stroke-width="7"/></g>
+<path d="M26 65a124 26 0 0 0 248 0" stroke="#d9c8ff" stroke-width="7"/>
+<circle cx="240" cy="83" r="11" fill="#73eddb"/></g>
+<path d="M58 12l3 10 10 3-10 3-3 10-3-10-10-3 10-3zM272 69l3 12 12 3-12 3-3 12-3-12-12-3 12-3z" fill="#fff6b6"/>
+</svg>
+<small>ORBIT FOUR</small><h1>星环四连</h1>
+<p>选一列投下星球，横、竖或斜向率先连成四颗就赢了。</p>
+<div class="players"><b><i class="a"></i>你</b><b><i class="b"></i><span id="rival"></span></b></div>
+<div class="panel" aria-live="polite"><div id="status"></div><div id="say"></div></div>
+<button id="control" disabled>正在连接…</button>
+</aside></main>
+<script>
+// Helpers use JSON-safe state and never execute user text as markup.
+window.HappyKit=Object.freeze({
+  normalize(value){
+    return String(value??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu,'')
+  },
+  escape(value){
+    return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  },
+  shuffle(items,random=Math.random){
+    const copy=[...items]
+    for(let i=copy.length-1;i>0;--i){
+      const j=Math.floor(random()*(i+1))
+      ;[copy[i],copy[j]]=[copy[j],copy[i]]
+    }
+    return copy
+  },
+  draw(items,used=[],random=Math.random){
+    if(!items.length)throw Error('Empty deck')
+    let pool=items.filter(x=>!used.includes(x))
+    if(!pool.length)pool=items.filter(x=>x!==used.at(-1))
+    return pool.length?pool[Math.floor(random()*pool.length)]:items[0]
+  },
+  award(state,winner){
+    if(!['agent','human'].includes(winner))throw Error('Invalid winner')
+    const score={human:0,agent:0,...state.score}
+    score[winner]++
+    return {...state,score,streak:{who:winner,count:state.streak?.who===winner?state.streak.count+1:1}}
+  },
+  round(state){return {turn:'round',actions:['next','end'],state}},
+  over(state){return {turn:'over',actions:[],state}},
+  button(label,onClick,disabled=false){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=label
+    button.disabled=disabled
+    button.addEventListener('click',onClick)
+    return button
+  }
+})
+
+// The HTML owns the rules. Only publish immutable JSON snapshots.
+window.HappyPlay = function({initial, render, apply, bot, status, saveKey, observe, rematch}) {
+  let live=(location.protocol==='http:'||location.protocol==='https:') && /^\/[0-9a-f]{48}\/$/.test(location.pathname)
+  let frame, busy=true, generation=0, submitting=false
+  let inflight=null
+  async function post(route, body) {
+    if(inflight)try{inflight.abort()}catch{}
+    const c=new AbortController(); inflight=c
+    const timer=setTimeout(()=>c.abort(),60000)
+    try{
+      const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body),signal:c.signal})
+      if(!res.ok) throw Error('同步失败 '+res.status)
+      return await res.json()
+    }finally{clearTimeout(timer);if(inflight===c)inflight=null}
+  }
+  async function push(snapshot){
+    try{return await post('sync',snapshot)}
+    catch(e){await new Promise(x=>setTimeout(x,800));return post('sync',snapshot)}
+  }
+  function draw(){
+    render(structuredClone(frame),busy,live)
+  }
+  function next(move,say){
+    if (!frame.actions.includes(move)) throw Error('无效动作')
+    if(typeof say!=='string'||[...say].length>500)throw Error('消息不能超过 500 个字符')
+    const result=apply(structuredClone(frame),move,say)
+    return {...result,revision:frame.revision+1}
+  }
+  function failed(e){
+    busy=true
+    draw()
+    status(e.message+' · 正在重新同步')
+    if(!live)return
+    post('sync',{resume:true}).then(r=>{
+      const s=r&&r.frame
+      if(!s)return status(e.message+' · 请刷新')
+      frame=s
+      busy=!['human','round'].includes(frame.turn)
+      draw()
+      status(busy?'等待 Agent 行动…':'轮到你了')
+    }).catch(()=>status(e.message+' · 请刷新'))
+  }
+  async function run(current,resumed=false,reset=false) {
+    const id=++generation
+    frame=current
+    busy=true
+    draw()
+    try{
+      if(live && !resumed){
+        const snapshot=observe?{...frame,agentState:observe(structuredClone(frame))}:frame
+        await push(reset?{...snapshot,reset:true}:snapshot)
+      }
+      if(id!==generation)return
+      if(!live && saveKey)try{localStorage.setItem(saveKey,JSON.stringify(frame))}catch{}
+      busy=!['human','round'].includes(frame.turn)
+      draw()
+      if(frame.turn==='over'){status('本局结束');return}
+      if(frame.turn==='round'){status('本轮结束，选择下一轮或结束本局');return}
+      if(!busy){status('轮到你了');return}
+      status(live?'等待 Agent 行动…':'离线对手正在思考…')
+      if(!live){
+        await new Promise(r=>setTimeout(r,540))
+        if(id===generation){
+          const decision=bot(structuredClone(frame))
+          const {move,say=''}=typeof decision==='string'?{move:decision}:decision
+          return run(next(move,say))
+        }
+        return
+      }
+      while(id===generation){
+        await new Promise(x=>setTimeout(x,1400))
+        if(id!==generation)return
+        let r=null
+        try{ r=await post('sync',{resume:true}) }catch(e){ r=null }
+        if(id!==generation)return
+        if(!r){await new Promise(x=>setTimeout(x,1200));continue}
+        if(r.action&&r.action.revision===frame.revision)return run(next(r.action.move,r.action.say))
+        if(r.frame&&r.frame.revision!==frame.revision)return run(r.frame,true)
+      }
+    }catch(e){if(id===generation)failed(e)}
+  }
+  async function start(){
+    let saved
+    if(live){
+      try{
+        saved=(await post('sync',{resume:true})).frame
+        if(saved)delete saved.agentState
+      }
+      catch(e){frame={...initial(),revision:0};failed(e);return}
+    }else if(saveKey){
+      try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
+    }
+    run(saved||{...initial(),revision:0},!!saved)
+  }
+  start()
+  return {
+    play(move,text=''){
+      if(submitting||!frame||!['human','round'].includes(frame.turn)||!frame.actions.includes(move))return
+      submitting=true
+      Promise.resolve().then(()=>run(next(move,String(text)))).finally(()=>{submitting=false})
+    },
+    reset(){
+      if(!frame||live&&frame.turn!=='over')return
+      const fresh=rematch?rematch(structuredClone(frame)):initial()
+      return run({...fresh,revision:live?frame.revision+1:0},false,live)
+    },
+    offline(){
+      if(live&&frame){
+        post('leave',{}).catch(()=>{})
+        live=false
+        run(frame.turn==='over'?{...initial(),revision:0}:frame)
+      }
+    }
+  }
+}
+
+</script>
+<script>
+const el=id=>document.getElementById(id)
+const columns=['1','2','3','4','5','6','7']
+const slots=columns.map((m,c)=>{
+  const button=document.createElement('button')
+  button.disabled=true
+  button.className='col'
+  button.innerHTML='<span>'+m+'</span>'+'<i></i>'.repeat(6)
+  button.onclick=()=>game.play(m)
+  el('board').append(button)
+  return button
+})
+function initial(){
+  return {turn:'human',actions:columns,state:{board:Array(6).fill('.......'),last:null,line:[],say:'',
+    rules:'Connect 4 horizontally, vertically or diagonally. Rows top first. H human, A agent. Drop into columns 1-7.'}}
+}
+function line(board,r,c){
+  for(const [dr,dc] of [[1,0],[0,1],[1,1],[1,-1]]){
+    const row=[r*7+c]
+    for(const sign of [-1,1]){
+      let i=r+sign*dr,j=c+sign*dc
+      while(board[i]?.[j]===board[r][c]){
+        row.push(i*7+j)
+        i+=sign*dr;j+=sign*dc
+      }
+    }
+    if(row.length>=4)return row
+  }
+  return []
+}
+function apply({state,turn},move,say){
+  const board=[...state.board],c=Number(move)-1,r=board.findLastIndex(row=>row[c]==='.')
+  if(r<0)throw Error('这列已满')
+  const piece=turn==='human'?'H':'A'
+  board[r]=board[r].slice(0,c)+piece+board[r].slice(c+1)
+  const win=line(board,r,c),actions=win.length?[]:columns.filter(m=>board[0][m-1]==='.')
+  return {state:{...state,board,line:win,last:r*7+c,say:say||''},actions,
+    turn:actions.length?(turn==='human'?'agent':'human'):'over'}
+}
+function bot(f){
+  const order=['4','3','5','2','6','1','7'].filter(m=>f.actions.includes(m))
+  const wins=(pos,m)=>apply(pos,m).state.line.length
+  for(const turn of ['agent','human']){
+    const m=order.find(m=>wins({...f,turn},m))
+    if(m)return m
+  }
+  return order.find(m=>{
+    const next=apply(f,m)
+    return !next.actions.some(n=>wins(next,n))
+  })||order[0]
+}
+let result=''
+function render({state:s,turn},busy,live){
+  const revision=s.board.join('').replaceAll('.','').length
+  const opponent=live?'Agent':'星仔'
+  el('rival').textContent=opponent
+  el('mode').textContent=live?'本地 Agent':'离线对弈'
+  result=turn==='over'?(s.line.length?(revision%2?'你赢了！':opponent+'赢了！'):'平局'):''
+  el('say').textContent=s.say||(!revision?'你先手，试试从中央开始。':'第 '+revision+' 步 · '+(revision%2?'你':opponent)+' 落在第 '+(s.last%7+1)+' 列')
+  const ctrl=el('control')
+  ctrl.disabled=false
+  ctrl.textContent=turn==='over'?'再来一局':live?'切换离线陪玩':'重新开局'
+  ctrl.onclick=()=>live&&turn!=='over'?game.offline():game.reset()
+  slots.forEach((button,c)=>{
+    button.disabled=busy||s.board[0][c]!=='.'
+    button.setAttribute('aria-label','第 '+(c+1)+' 列，从上到下 '+s.board.map(row=>({H:'你',A:opponent,'.':'空'})[row[c]]).join('，'))
+    button.querySelectorAll('i').forEach((cell,r)=>{
+      const n=r*7+c
+      cell.className=({H:'a',A:'b','.':''})[s.board[r][c]]+(s.line.includes(n)?' win':'')+(s.last===n?' last':'')
+    })
+  })
+}
+const game=HappyPlay({initial,apply,render,bot,saveKey:'orbit-four-v1',
+  status:message=>el('status').textContent=result||message})
+</script></html>
