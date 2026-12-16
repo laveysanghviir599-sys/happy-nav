@@ -21,7 +21,7 @@ public final class NodeRunner {
     public static final int PORT = 3000;
     private static final String ASSET_DIR = "nodejs-project";
     /* 每次发版 +0.1.0；只在版本变化时覆盖代码，用户数据由 isUserDataPath 保护 */
-    private static final String ASSET_VERSION = "1.7.0";
+    private static final String ASSET_VERSION = "1.12.0";
 
     private static boolean started = false;
     private static boolean libsLoaded = false;

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 最小手写 APK 构建脚本：aapt2 → javac → clang++(多 ABI) → d8 → 打包 → zipalign → apksigner
-# 用法：bash build.sh        （产物：build/happy-nav-local-1.11.apk）
+# 用法：bash build.sh        （产物：build/happy-nav-local-1.12.apk）
 #
 # 注意：javac/d8/aapt2 等是原生 Windows 程序，不认 Git Bash 的 /c/... /d/... 路径，
 #       所以脚本先 cd 到工程根、统一用相对路径，SDK 绝对路径用 cygpath -w 转换。
@@ -31,7 +31,7 @@ WIN_JAR="$(cygpath -w "$PLATFORM/android.jar")"
 
 APK_UNSIGNED="$BUILD/app-unsigned.apk"
 APK_ALIGNED="$BUILD/app-aligned.apk"
-APK_OUT="$BUILD/happy-nav-local-1.11.apk"
+APK_OUT="$BUILD/happy-nav-local-1.12.apk"
 KS="$BUILD/spike.keystore"
 KS_PASS="${KS_PASS:-}"
 if [ -z "$KS_PASS" ] && [ -f .env ]; then . ./.env; fi
@@ -98,7 +98,7 @@ step "1/8 aapt2 compile + link"
   --java "$GEN" \
   --min-sdk-version 24 \
   --target-sdk-version 34 \
-  --version-code 12 --version-name "1.11" \
+  --version-code 13 --version-name "1.12" \
   "$BUILD/res.zip"
 echo "base.apk: $(du -h "$BUILD/base.apk" | cut -f1)"
 

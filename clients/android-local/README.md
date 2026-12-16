@@ -6,7 +6,7 @@
 
 - 包名：`com.happynav.local`
 - 运行时：nodejs-mobile **v18.20.4**（arm64-v8a / armeabi-v7a / x86_64 三 ABI 单包）
-- 版本：**1.8.0**（versionCode 9；页面 / 万象牌 / 与鱼 / 心有灵犀 / 海龟汤 / 猜词 / 并肩割草 / 四层记忆 / 语音消息 / 后台常驻 / 消息通知）
+- 版本：**1.12**（versionCode 13；页面 / 万象牌 / 与鱼 / 心有灵犀 / 海龟汤 / 猜词 / 并肩割草 / 自建小游戏 HappyPlay / 四层记忆 / 语音消息 / 后台常驻 / 消息通知）
 - 与 `clients/android/`（套壳指向线上服务器的版本）**完全独立**：这个是把服务端
   整套搬进手机跑。
 
@@ -42,7 +42,9 @@ app/
     ├─ soup.js / soup-content.js  海龟汤
     ├─ survivor.js / survivor_coop.js  并肩割草（单人 / 联机）
     ├─ guess.js                   猜词（双人轮流提问 / 猜词，可加赛）
-    ├─ ai-hook.js                 自动回复 hook（接 LLM + 多场景适配器）
+    ├─ happyplay.js               自建小游戏（游戏库 / 与鱼小卡片 / 联机房间 / 自动陪玩）
+    ├─ happyplay/                 bridge.js + pilot.cjs（复用 happy-play 的房间协议）
+    ├─ ai-hook.js                 自动回复 hook（接 LLM + 多场景适配器 + HappyPlay 工具）
     ├─ edge-tts.js                语音合成
     ├─ public/                    前端页面
     │   ├─ index.html / yu.html / chat.html / gomoku.html
@@ -51,6 +53,8 @@ app/
     │   ├─ lingxi/index.html      心有灵犀
     │   ├─ soup/index.html        海龟汤
     │   ├─ guess/index.html       猜词
+    │   ├─ happyplay/index.html   自建小游戏（游戏库 / 自建按钮）
+    │   ├─ happyplay/games/       内置三款示例（首次启动播种到 data/happyplay/games）
     │   ├─ survivor/             并肩割草（src/ 源码、data/ 配置、vendor/ 三方库；src/mobile.js 手机竖屏）
     │   └─ music/manifest.json    曲目清单（★mp3 不入库）
     └─ workspace/
@@ -137,7 +141,7 @@ cd clients/android-local
 bash build.sh
 ```
 
-产物：`build/happy-nav-local-1.8.apk`（三 ABI 的 libnode.so 一起打包，约 230MB）。
+产物：`build/happy-nav-local-1.12.apk`（三 ABI 的 libnode.so 一起打包，约 230MB）。
 
 自签名说明：`build.sh` 顶部的 `KS_PASS` / `KS_ALIAS` 与 `build/happynav.keystore`
 是**示例口令、别名与调试用 keystore，不是真实凭据，也不随仓库发布**（`build/`
@@ -145,7 +149,7 @@ bash build.sh
 keystore**；这里的产物只适合自己装机，不要拿去上架。
 
 ```bash
-adb install -r build/happy-nav-local-1.8.apk
+adb install -r build/happy-nav-local-1.12.apk
 adb shell am start -n com.happynav.local/.MainActivity
 adb logcat -s NodeSpike NodeJS      # 看 Node 启动日志
 ```

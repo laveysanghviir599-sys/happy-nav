@@ -182,6 +182,13 @@ for (const d of [DATA, UPLOADS, CHATDIR, GODIR]) {
 /* 「与鱼」：独立房间与附件区，不改动原聊天室 */
 const YU = require('./yu.js')({ DATA, MAX_UPLOAD, json, send, readBody, readRaw, normCode, yuHook: AI_HOOK.onYuMessage });
 
+/* 「HappyPlay 自建小游戏」（2026-12-16 新增，纯手机版）：
+   游戏库在 data/happyplay/games（升级保留），联机房间由本模块后台自动陪玩。 */
+const HP = require('./happyplay.js')({
+  DATA, PUBLIC, json, send, readBody, YU,
+  autoAgent: (info) => AI_HOOK.happyplayMove(info),
+});
+
 /* 「心有灵犀」联机：独立房间服务；同屏玩法完全不走这里。
  * 手机端人机模式：AI 由 ai-hook 生成词，这里只把回调注入进去。 */
 const LX = require('./lx.js')({
@@ -1348,6 +1355,21 @@ const server = http.createServer(safe(async (req, res) => {
   if (p === '/guess' || p === '/guess/index.html') return serveStatic(res, path.join('guess', 'index.html'));
   if (p === '/survivor' || p === '/survivor/index.html') return serveStatic(res, path.join('survivor', 'index.html'));
 
+  /* ---------- HappyPlay 自建小游戏（2026-12-16 新增，纯手机版） ---------- */
+  if (p === '/play' || p === '/play/index.html' || p === '/play/') return serveStatic(res, path.join('happyplay', 'index.html'));
+  if (p.startsWith('/hp/game/')) return HP.serveGame(req, res, u, p);
+  if (HP.ROOM_RE.test(p.slice(1))) {
+    /* 没带尾斜杠时游戏页里的相对路径 sync 会解析错，补一个 301 */
+    if (!u.pathname.endsWith('/')) {
+      res.writeHead(301, { Location: '/' + p.slice(1) + '/' + (u.search || '') });
+      return res.end();
+    }
+    return HP.proxyRoom(req, res, p.slice(1));
+  }
+  if (/^\/[0-9a-f]{48}\/(sync|leave|game\.html)$/.test(p)) {
+    return HP.proxyRoom(req, res, p.slice(1, 49));
+  }
+
   /* ---------- 背景音乐：单独给长缓存 ----------
    * 全局默认是 no-store（页面要即时更新），但 mp3 一首 2MB，
    * 不缓存的话每换一首、每次刷新都要重下一遍。
@@ -1387,6 +1409,9 @@ const server = http.createServer(safe(async (req, res) => {
 
   /* ---------- 「与鱼」API ---------- */
   if (p.startsWith('/api/yu/')) return YU.api(req, res, u, p);
+
+  /* ---------- HappyPlay 自建小游戏 API：游戏库 / 小卡片 / 联机房间 ---------- */
+  if (p.startsWith('/api/hp/')) return HP.api(req, res, u, p);
 
   /* ---------- 「心有灵犀」联机 API（patch2 新增） ---------- */
   if (p.startsWith('/api/lx/')) return LX.api(req, res, u, p);
@@ -2493,6 +2518,7 @@ function proxyStream(req, res, messages, onAnswer) {
    消息入库后由 /api/room/send 与 yu.js 的 /api/yu/send 异步触发，
    进程内直接读写房间，不 HTTP 自调用；无 key 时静默跳过。 */
 AI_HOOK.install({
+  happyplay: HP,
   getLlm: () => ({ base: DEEPSEEK_BASE, key: DEEPSEEK_KEY, model: DEEPSEEK_MODEL }),
   getSystemPrompt: () => { try { return fullSystemPrompt(); } catch (e) { return ''; } },
   getRecent: (source, code, n) => {
@@ -2541,6 +2567,7 @@ server.listen(PORT, HOST, () => {
   console.log(`     手机/公网：http://<服务器IP>:${PORT}`);
   console.log(`     首页 /   ·  万象牌 /game   ·  五子棋 /gomoku   ·  聊天室 /chat`);
   console.log(`     与鱼 /yu  ·  心有灵犀 /lingxi  ·  海龟汤 /soup  ·  猜词 /guess`);
+  console.log(`     自建小游戏 /play（游戏库 ${HP.GAMES_DIR}，与鱼小卡片 + 小鱼自动陪玩）`);
   console.log(`     心有灵犀联机：/lingxi 点「🌐 联机」，接口 /api/lx/*`);
   console.log(`     上传图片：单文件最大 ${Math.round(MAX_UPLOAD / 1048576)}MB，存在 ${UPLOADS}`);
   if (DEEPSEEK_KEY) {

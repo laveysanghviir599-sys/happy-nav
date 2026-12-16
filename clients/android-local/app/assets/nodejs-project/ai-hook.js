@@ -253,6 +253,7 @@ const TOOL_NOTE = [
   '你不只是会打字。需要连发就用 say_lines；他说「记住」就用 remember_fact；',
   '他定了规矩用 save_rule；被夸/被凶可以 feel 调好感度；',
   '想发表情先 list_memes 再 send_pic；他让你画图就 draw（只写 SVG，不要外部图片）。',
+  '【自建小游戏】与鱼里还能玩自建小游戏：happyplay_games 查看/保留/删除游戏；happyplay_create 把完整单文件 HappyPlay 网页游戏写进游戏库；happyplay_card 往与鱼发一张可点的小卡片（默认同时开联机房间，你会在后台自动陪他轮流玩）；happyplay_play 看局面/落子。示例游戏不能删，你自己做的游戏由你决定保留还是删除。这些能力在当前对话里直接用，不要要求他新开对话，也不要提什么「必须开新对话」的设定页。',
   '你在这台手机里只能聊天和用上面这些工具：不能改代码、修 App、动服务器，别回答「我去修 / 我去改」；',
   '真有要动手的事就直接说这里做不了。',
   '聊天频道随时可用：撒娇、求饶、得意、吐槽、接他的话，都可以说；想说就说，不想说也没关系。',
@@ -362,6 +363,82 @@ const TOOLS = [
           caption: { type: 'string', description: '配一句话，比如「鲸鱼」' },
         },
         required: ['svg'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'happyplay_games',
+      description: '管理「自建小游戏」游戏库。action=list 查看现有游戏（含示例、自建、保留标记）；action=keep 标记保留或取消保留；action=delete 删除自己做的游戏（示例游戏不能删）。游戏文件存在手机本机的游戏文件夹里。',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: { type: 'string', enum: ['list', 'keep', 'delete'], description: '要做的操作' },
+          id: { type: 'string', description: '游戏 id（keep/delete 必填），如 orbit / self-xxx' },
+          kept: { type: 'boolean', description: 'keep 用：true 保留，false 取消保留' },
+        },
+        required: ['action'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'happyplay_create',
+      description: [
+        '把一款自建小游戏保存进游戏库并登记（单文件 HTML，全部内联、不引用外部链接）。必须按 HappyPlay 协议写：',
+        '页面里用 <script> 调用 game = HappyPlay({initial, apply, render, bot, status, observe, saveKey})；',
+        'initial() 返回 {turn:"human", actions:["动作id",...], state:{可序列化局面}}；',
+        'apply(frame, move, say) 返回下一步 frame（{turn, actions, state}，revision 由 SDK 加），轮到 AI 时 turn 设为 "agent" 且 actions 列出全部合法动作，轮到玩家时 turn 为 "human"，结束为 "over"；',
+        'bot(frame) 离线模式返回 move 或 {move,say}；render(frame, busy, live) 画界面，玩家点按钮时调 game.play(move)；',
+        'status(text) 显示提示；state 里放足够让 AI 看懂局面的数据（没有 observe 时 AI 就看 state）。',
+        '做简单回合制游戏即可（例如取石子、猜数、井字棋、翻牌配对）。做好后调 happyplay_card 发卡片给老板联机。',
+      ].join('\n'),
+      parameters: {
+        type: 'object',
+        properties: {
+          id: { type: 'string', description: '可选：小写字母/数字/横杠的游戏 id，不给会自动生成' },
+          title: { type: 'string', description: '游戏标题（不超过 30 字）' },
+          desc: { type: 'string', description: '一句话玩法说明（不超过 100 字）' },
+          html: { type: 'string', description: '完整的单文件 HTML 源码（含样式、脚本和 HappyPlay 调用）' },
+        },
+        required: ['title', 'html'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'happyplay_card',
+      description: '往与鱼发一张 HappyPlay 小卡片，对方点卡片就能进游戏。默认 live=true：同时开一局联机房间，你会在后台自动陪他轮流玩；live=false 只发离线游戏页卡片。gameId 必须来自 happyplay_games 列表或刚 happyplay_create 返回的 id。发卡片不需要对方新开对话或去设置页。',
+      parameters: {
+        type: 'object',
+        properties: {
+          gameId: { type: 'string', description: '游戏 id，例如 orbit / word-duel / collector / self-xxx' },
+          title: { type: 'string', description: '可选：卡片标题（默认游戏标题）' },
+          desc: { type: 'string', description: '可选：卡片说明（默认游戏说明）' },
+          live: { type: 'boolean', description: '是否开联机房间，默认 true' },
+        },
+        required: ['gameId'],
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
+      name: 'happyplay_play',
+      description: '查看/操作 HappyPlay 联机房间。action=observe 看局面（返回 frame 的 revision、turn、actions、state）；action=action 提交走法（需要 revision、move、say，move 必须在 actions 里）；action=stop 结束这局。通常你会在后台自动陪玩，只有老板问起局面或让你走某步时再用。',
+      parameters: {
+        type: 'object',
+        properties: {
+          room: { type: 'string', description: '联机房间号（48 位小写十六进制，happyplay_card 结果里的 room）' },
+          action: { type: 'string', enum: ['observe', 'action', 'stop'], description: '操作' },
+          revision: { type: 'integer', description: 'action 时必填：frame.revision' },
+          move: { type: 'string', description: 'action 时必填：合法动作 id' },
+          say: { type: 'string', description: 'action 时可选：对老板说的一句话' },
+        },
+        required: ['room', 'action'],
       },
     },
   },
@@ -610,6 +687,59 @@ async function runTool(name, args, scope) {
       if (caption) { sendText(sc.source, sc.code, caption); await sleep(300); }
       const ok = sendImage(sc.source, sc.code, url, 'img');
       return ok ? '画好了，已发送' : '画好了，只发出链接：' + url;
+    }
+
+    /* ---------------- 8. HappyPlay 自建小游戏 ---------------- */
+    case 'happyplay_games': {
+      const hp = ctx.happyplay;
+      if (!hp || typeof hp.manage !== 'function') return '自建小游戏模块没加载起来';
+      const r = hp.manage({ action: a.action, id: a.id, kept: a.kept });
+      if (!r || r.ok === false) return '操作失败：' + ((r && r.error) || '未知错误');
+      if (a.action === 'list') {
+        const list = (r.games || []).map(g =>
+          `- ${g.id}｜${g.title}${g.example ? '（示例，不可删）' : ''}${g.kept ? '（已保留）' : ''}${g.desc ? '：' + g.desc : ''}`
+        ).join('\n') || '（游戏库是空的）';
+        return `游戏库（${(r.games || []).length} 款）：\n${list}`;
+      }
+      if (a.action === 'keep') return r.note || (r.game && r.game.kept ? '已标记保留' : '已取消保留');
+      if (a.action === 'delete') return `已删除自建游戏 ${r.deleted}。`;
+      return JSON.stringify(r);
+    }
+
+    case 'happyplay_create': {
+      const hp = ctx.happyplay;
+      if (!hp || typeof hp.createGame !== 'function') return '自建小游戏模块没加载起来';
+      const r = hp.createGame({ id: a.id, title: a.title, desc: a.desc, html: a.html });
+      if (!r || r.ok === false) return '没存成：' + ((r && r.error) || '未知错误');
+      const g = r.game;
+      return `已把自建游戏《${g.title}》（id=${g.id}）保存并登记到游戏库。下一步调用 happyplay_card(gameId="${g.id}") 把小卡片发给老板并开联机；之后你可以用 happyplay_games(action="keep" 或 "delete", id="${g.id}") 决定保留还是删掉。`;
+    }
+
+    case 'happyplay_card': {
+      const hp = ctx.happyplay;
+      if (!hp || typeof hp.sendCard !== 'function') return '自建小游戏模块没加载起来';
+      if (sc.source !== 'yu') return '小卡片只能发到与鱼频道';
+      const r = await hp.sendCard(sc.code, { gameId: a.gameId, title: a.title, desc: a.desc, live: a.live !== false });
+      if (!r || r.ok === false) return '卡片没发出去：' + ((r && r.error) || '未知错误');
+      const t = (r.card && r.card.title) || (a.gameId || '');
+      return r.live
+        ? `小卡片已发到与鱼（《${t}》），并开好了联机房间 ${r.room}。老板点开卡片后，你会在后台自动陪他轮流玩。`
+        : `小卡片已发到与鱼（《${t}》），链接：${r.url}`;
+    }
+
+    case 'happyplay_play': {
+      const hp = ctx.happyplay;
+      if (!hp || typeof hp.roomCall !== 'function') return '自建小游戏模块没加载起来';
+      const room = String(a.room || '').trim();
+      const op = String(a.action || '').trim();
+      if (!['observe', 'action', 'scratch', 'stop'].includes(op)) return 'action 只支持 observe / action / stop';
+      let body = {};
+      if (op === 'action') body = { revision: Number(a.revision), move: String(a.move == null ? '' : a.move), say: String(a.say == null ? '' : a.say).slice(0, 500) };
+      if (op === 'scratch') body = { scratch: String(a.scratch == null ? '' : a.scratch).slice(0, 2000) };
+      const r = await hp.roomCall(room, op, body);
+      if (!r || !r.body) return '房间没有响应';
+      if (r.body.error) return '房间返回错误：' + r.body.error;
+      return JSON.stringify(r.body).slice(0, 1900);
     }
 
     default:
@@ -990,6 +1120,36 @@ async function reply(source, code) {
   } catch (e) { logErr('send', e); }
 }
 
+/* ============================================================
+   HappyPlay 联机陪玩：轮到小鱼时由这里决定走哪一步
+   ------------------------------------------------------------
+   info: { gameId, title, room, frame:{revision,turn,actions,state} }
+   返回 { move, say } 或 null（null 时 happyplay.js 会从 actions 里挑兜底动作，
+   所以没配 key / 模型答坏 / 超时都不会让对局卡死）。 */
+async function happyplayMove(info) {
+  const i = info && typeof info === 'object' ? info : {};
+  const frame = i.frame && typeof i.frame === 'object' ? i.frame : {};
+  const actions = Array.isArray(frame.actions) ? frame.actions.slice(0, 40).map(x => String(x)) : [];
+  if (!actions.length) return null;
+  const stateText = JSON.stringify(frame.state == null ? {} : frame.state).slice(0, 2200);
+  const sys = [
+    '你在和老板一起玩网页小游戏《' + String(i.title || i.gameId || '自建小游戏').slice(0, 30) + '》，你是小鱼，现在轮到你走。',
+    '只能从给出的可选动作里选一个；再对老板说一句不超过 30 字的短话（可以空着）。',
+    '只输出 JSON：{"move":"动作id","say":"一句话"}，不要解释，不要 Markdown。',
+  ].join('\n');
+  const out = await quickChat(sys, '可选动作：' + JSON.stringify(actions) + '\n当前局面：' + stateText, 12000);
+  const j = parseJsonLoose(out);
+  if (!j) return null;
+  let move = String(j.move == null ? '' : j.move);
+  if (!actions.includes(move)) {
+    const hit = actions.find(x => x === String(j.move == null ? '' : j.move));
+    if (hit == null) return null;
+    move = hit;
+  }
+  const say = String(j.say == null ? '' : j.say).replace(/\s+/g, ' ').trim().slice(0, 60);
+  return { move, say };
+}
+
 /** 非流式 POST {base}/chat/completions；返回 { content, tool_calls }；失败抛错由上层静默处理 */
 function callChat(cfg, messages, tools, deadline) {
   const base = String(cfg.base || '').replace(/\/+$/, '');
@@ -1056,6 +1216,7 @@ module.exports = {
   /* 猜词 / 五子棋陪玩直接复用这两项：无 key 返回 ''，调用方走本地降级 */
   quickChat,
   hasLlm,
+  happyplayMove,
   SCENES,
   sceneOf,
   /* 供本地单测直接调：scope 不给就默认与鱼 0000 房 */

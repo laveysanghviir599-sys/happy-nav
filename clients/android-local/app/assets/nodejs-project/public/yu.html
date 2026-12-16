@@ -154,6 +154,18 @@ header{flex:0 0 auto;display:flex;align-items:center;gap:10px;padding:11px 16px;
 .bub.voice{display:flex;align-items:center;gap:9px;min-width:190px;}
 .bub.voice audio{height:34px;max-width:min(230px,52vw);}
 .bub.voice .dur{font-size:10.5px;opacity:.8;white-space:nowrap;}
+/* HappyPlay 小卡片：点开进入自建游戏页或联机房间 */
+.bub.card{display:flex;align-items:center;gap:11px;min-width:210px;max-width:min(330px,74vw);
+  text-decoration:none;color:inherit;cursor:pointer;transition:border-color .15s,transform .15s;}
+.bub.card:hover{border-color:var(--accent);transform:translateY(-1px);}
+.bub.card .ci{width:38px;height:38px;flex:0 0 auto;border-radius:11px;background:var(--accent-soft);
+  display:grid;place-items:center;font-size:19px;}
+.bub.card .ct{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;gap:2px;}
+.bub.card .ct b{font-size:13.5px;font-weight:700;line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.bub.card .ct small{font-size:11px;line-height:1.45;opacity:.78;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.bub.card .cgo{flex:0 0 auto;font-size:11px;font-weight:600;padding:5px 9px;border-radius:8px;
+  background:var(--accent-soft);color:var(--accent);white-space:nowrap;}
+.msg.me .bub.card .ci,.msg.me .bub.card .cgo{background:rgba(255,255,255,.2);color:#fff;}
 .sys{text-align:center;font-size:11px;color:var(--ink3);margin:12px 0 18px;}
 .sys span{background:var(--paper2);border:1px solid var(--line);border-radius:99px;padding:4px 11px;}
 .empty{text-align:center;color:var(--ink3);font-size:12.5px;line-height:2;padding:40px 10px;}
@@ -880,6 +892,12 @@ function renderMsg(m){
   }else if(m.type==='voice'){
     inner='<div class="bub voice" style="'+bubbleStyle(m)+'"><span>🎤</span><audio controls preload="metadata" src="'+esc(m.url)+'"></audio>'+
       '<span class="dur">'+(m.dur?m.dur+'″':'语音')+'</span></div>';
+  }else if(m.type==='card'){
+    /* HappyPlay 小卡片：只允许站内相对路径 */
+    var cu=/^\/(?!\/)[A-Za-z0-9_\-/.?=&%]*$/.test(m.url||'')?m.url:'/play';
+    inner='<a class="bub card" href="'+esc(cu)+'"><span class="ci">'+(m.live?'🎮':'🧩')+'</span>'+
+      '<span class="ct"><b>'+esc(m.title||'自建游戏')+'</b><small>'+esc(m.desc||'')+'</small></span>'+
+      '<span class="cgo">'+(m.live?'联机':'去玩')+' →</span></a>';
   }else inner='<div class="bub">'+esc(m.text||'')+'</div>';
   return '<div class="msg'+(me?' me':'')+'" data-mid="'+esc(m.id)+'">'+avHTML(m.avatar)+
     '<div class="col"><div class="who">'+esc(m.name||'')+'<time>'+hhmm(m.at)+'</time></div>'+inner+'</div></div>';
@@ -945,6 +963,17 @@ async function sendText(){
   var ok=await send({type:'text',text:t});
   if(!ok)inp.value=t,autoGrow();
 }
+/* HappyPlay 自建页「自建 / 喊小鱼联机」把要求放 localStorage，这里自动填进输入框（不自动发送） */
+(function(){
+  try{
+    var d=localStorage.getItem('yu_draft');
+    if(!d)return;
+    localStorage.removeItem('yu_draft');
+    inp.value=d;autoGrow();
+    setTimeout(function(){try{inp.focus();}catch(e){}},180);
+    toast('已把草稿填进输入框，点发送交给小鱼');
+  }catch(e){}
+})();
 
 /* 图片 / 文件 */
 $('imgFile').addEventListener('change',async function(e){

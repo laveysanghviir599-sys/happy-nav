@@ -594,5 +594,32 @@ module.exports = function createYu(ctx) {
     }
   }, 2000).unref();
 
-  return { api, file, yuBotSend, yuRecent, yuBotSendPic };
+  /* [HAPPYPLAY] 往房间推一张小卡片（2026-12-16 新增，纯手机版）
+     ai-hook 的 happyplay_card 工具用：卡片消息只多一条 type:'card'，
+     点开进入 /<房间号>/ 联机页或 /hp/game/<id>，不碰已有聊天记录。 */
+  function yuPushCard(code, card, sender) {
+    try {
+      const r = loadRoom(normCode(code || '0000'));
+      const pid = cleanStr((sender && sender.pid) || 'ai-fish', 40) || 'ai-fish';
+      const member = r.users.find(x => x.pid === pid);
+      const base = member
+        ? { pid: member.pid, name: member.name, avatar: member.avatar || '🐟', seat: member.seat,
+            bubble: member.bubble || '', fontSize: member.fontSize || 0 }
+        : { pid, name: cleanStr((sender && sender.name) || '小鱼', 12) || '小鱼',
+            avatar: cleanStr((sender && sender.avatar) || '🐟', 120), seat: -1, bubble: '', fontSize: 0 };
+      const title = cleanStr(card && card.title, 30).trim() || '自建游戏';
+      const desc = cleanStr(card && card.desc, 100).trim();
+      let url = String((card && card.url) || '');
+      if (!/^\/(?!\/)[A-Za-z0-9_\-/.?=&%]*$/.test(url)) url = '/play';
+      const m = push(r, Object.assign({}, base, {
+        type: 'card', title, desc, url,
+        gameId: cleanStr(card && card.gameId, 40),
+        live: !!(card && card.live),
+        room: cleanStr(card && card.room, 48),
+      }));
+      return m;
+    } catch (e) { console.error('[yu card]', e.message); return null; }
+  }
+
+  return { api, file, yuBotSend, yuRecent, yuBotSendPic, yuPushCard };
 };

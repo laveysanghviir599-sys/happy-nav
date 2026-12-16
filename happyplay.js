@@ -131,7 +131,16 @@ module.exports = function createHappyPlay(ctx) {
   async function startRoom(g) {
     const html = readGameHtml(g);
     let roomId = '';
-    const info = await bridge(html, () => { if (roomId) rooms.delete(roomId); });
+    /* bridge 默认会读 process.env.PORT 当监听端口，会跟站点自己的 PORT 撞车；
+       开局瞬间临时清空，让它自己挑一个空闲端口，随即还原。 */
+    const savedPort = process.env.PORT;
+    let info;
+    try {
+      process.env.PORT = '';
+      info = await bridge(html, () => { if (roomId) rooms.delete(roomId); });
+    } finally {
+      if (savedPort === undefined) delete process.env.PORT; else process.env.PORT = savedPort;
+    }
     const m = /\/([0-9a-f]{48})\/$/.exec(info.url || '');
     if (!m) { try { info.close(); } catch (e) {} throw new Error('房间号生成失败'); }
     roomId = m[1];

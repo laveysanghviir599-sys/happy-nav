@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="zh-CN" data-bg="white">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>自建小游戏 · 和鱼的开心导航</title>
+<style>
+  :root{
+    --paper:#f8f5ee;--paper2:#f1ede3;--card:#fffdf8;--ink:#22302f;--ink2:#465755;--ink3:#7c8b88;
+    --line:#e3ddd0;--line2:#d3ccbd;--accent:#2f7f8c;--accent-soft:#e9f5f5;--accent-deep:#23626c;
+    --shadow:0 10px 30px rgba(34,48,47,.07);
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",system-ui,sans-serif;
+    background:var(--paper);color:var(--ink);line-height:1.6;min-height:100vh;
+    display:flex;flex-direction:column;-webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;}
+  .wrap{width:min(1040px,calc(100% - 36px));margin:0 auto;flex:1 0 auto;padding:26px 0 46px;}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:26px;flex-wrap:wrap;}
+  .back{display:inline-flex;align-items:center;gap:6px;text-decoration:none;font-size:13px;color:var(--ink2);
+    border:1px solid var(--line);background:var(--card);border-radius:99px;padding:7px 14px;transition:border-color .15s,color .15s;}
+  .back:hover{border-color:var(--accent);color:var(--accent-deep);}
+  .brand{font-size:12px;letter-spacing:.16em;color:var(--ink3);}
+  .hero{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:26px 28px;
+    box-shadow:var(--shadow);display:flex;align-items:center;justify-content:space-between;gap:22px;flex-wrap:wrap;
+    background-image:linear-gradient(135deg,#eef8f8 0%,#fffdf8 66%);}
+  .hero h1{margin:0 0 8px;font-size:clamp(22px,3.2vw,30px);letter-spacing:.02em;}
+  .hero p{margin:0;color:var(--ink2);font-size:13.5px;max-width:600px;}
+  .hero-side{display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+  .btn{appearance:none;border:1px solid var(--line2);background:var(--card);color:var(--ink);
+    border-radius:99px;padding:11px 20px;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer;
+    text-decoration:none;display:inline-flex;align-items:center;gap:7px;transition:transform .15s,border-color .15s,background .15s;}
+  .btn:hover{border-color:var(--accent);color:var(--accent-deep);}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  .btn.primary:hover{background:var(--accent-deep);border-color:var(--accent-deep);color:#fff;}
+  .btn.small{padding:7px 13px;font-size:12px;}
+  .btn.ghost{background:transparent;}
+  .sec-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:30px 4px 14px;}
+  .sec-head h2{margin:0;font-size:15px;font-weight:700;letter-spacing:.04em;}
+  .sec-head span{font-size:12px;color:var(--ink3);}
+  .grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;}
+  .gcard{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 18px 16px;
+    display:flex;flex-direction:column;gap:10px;box-shadow:0 4px 18px rgba(34,48,47,.04);
+    transition:transform .16s,border-color .16s,box-shadow .16s;}
+  .gcard:hover{transform:translateY(-2px);border-color:#cfd8d2;box-shadow:var(--shadow);}
+  .gcard .head{display:flex;align-items:center;justify-content:space-between;gap:8px;}
+  .gcard .title{font-size:16px;font-weight:700;line-height:1.35;overflow-wrap:anywhere;}
+  .gcard .tag{flex:0 0 auto;font-size:10.5px;letter-spacing:.06em;color:var(--accent-deep);
+    background:var(--accent-soft);border-radius:99px;padding:3px 9px;white-space:nowrap;}
+  .gcard .tag.own{color:#7a5a22;background:#fbf1dd;}
+  .gcard .desc{margin:0;font-size:12.5px;line-height:1.7;color:var(--ink2);flex:1 1 auto;
+    display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;}
+  .gcard .foot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:2px;}
+  .gcard .keep{font-size:10.5px;color:var(--ink3);margin-left:auto;white-space:nowrap;}
+  .state{background:var(--card);border:1px dashed var(--line2);border-radius:18px;padding:34px 20px;
+    text-align:center;color:var(--ink3);font-size:13px;}
+  .state button{margin-top:12px;}
+  .foot-note{margin:28px 4px 0;font-size:12px;line-height:1.9;color:var(--ink3);}
+
+  /* 自建弹层 */
+  .mask{position:fixed;inset:0;background:rgba(20,30,30,.34);z-index:40;display:grid;place-items:center;padding:18px;}
+  .mask.hidden{display:none;}
+  .modal{width:min(520px,100%);background:var(--card);border-radius:20px;padding:22px 22px 18px;
+    box-shadow:0 24px 70px rgba(20,30,30,.24);border:1px solid var(--line);}
+  .modal h3{margin:0 0 6px;font-size:17px;}
+  .modal .tip{margin:0 0 14px;font-size:12.5px;line-height:1.8;color:var(--ink2);}
+  .modal textarea{width:100%;min-height:118px;resize:vertical;border:1px solid var(--line2);border-radius:13px;
+    padding:12px 13px;font:inherit;font-size:13.5px;line-height:1.7;background:#fff;color:var(--ink);outline:none;}
+  .modal textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(47,127,140,.12);}
+  .chips{display:flex;gap:7px;flex-wrap:wrap;margin:11px 0 4px;}
+  .chip{appearance:none;border:1px solid var(--line);background:var(--paper);color:var(--ink2);
+    border-radius:99px;padding:5px 11px;font:inherit;font-size:11.5px;cursor:pointer;}
+  .chip:hover{border-color:var(--accent);color:var(--accent-deep);}
+  .modal .bar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap;}
+  .modal .hint{font-size:11.5px;color:var(--ink3);line-height:1.6;flex:1 1 200px;}
+  .modal .acts{display:flex;gap:8px;margin-left:auto;}
+  .toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,10px);background:rgba(34,48,47,.92);color:#fff;
+    font-size:12.5px;padding:9px 15px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;}
+  .toast.show{opacity:1;transform:translate(-50%,0);}
+
+  @media(max-width:900px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
+  @media(max-width:620px){
+    .wrap{width:calc(100% - 24px);padding-top:16px;}
+    .hero{padding:20px 18px;border-radius:18px;}
+    .grid{grid-template-columns:minmax(0,1fr);}
+    .btn{padding:10px 16px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <a class="back" href="/">← 返回首页</a>
+    <div class="brand">和鱼的开心导航 · 自建小游戏</div>
+  </div>
+
+  <section class="hero">
+    <div>
+      <h1>自建小游戏</h1>
+      <p>这里的每款游戏都是一个单文件网页。想玩现成的就点「直接玩」；也可以让小鱼按你的规则现做一个，做好后她会往与鱼发一张小卡片，点开卡片就能和她联机开局。</p>
+    </div>
+    <div class="hero-side">
+      <button class="btn primary" id="buildBtn" type="button">＋ 自建游戏</button>
+      <a class="btn" href="/yu">去与鱼找小鱼</a>
+    </div>
+  </section>
+
+  <div class="sec-head">
+    <h2>游戏库</h2>
+    <span id="count">正在读取…</span>
+  </div>
+  <div id="grid" class="grid">
+    <div class="state" style="grid-column:1/-1">正在读取游戏库…</div>
+  </div>
+
+  <p class="foot-note">
+    游戏文件存在这台手机的游戏文件夹里，升级不会清掉；小鱼可以直接写入、登记、保留或删除；新仓库自带的三款示例会一直留在库里，随时可以调出来玩。<br>
+    和小鱼联机时，由她发小卡片或从下面点「喊小鱼联机」，她会在后台自动接上对局并陪你轮流走子。
+  </p>
+</div>
+
+<!-- 自建面板 -->
+<div class="mask hidden" id="mask" role="dialog" aria-modal="true" aria-labelledby="mTitle">
+  <div class="modal">
+    <h3 id="mTitle">自建一个小游戏</h3>
+    <p class="tip">写下你想玩的规则，越具体越好（几个人、怎么算赢、有没有道具）。小鱼做好后会存进游戏库，并在与鱼发一张小卡片给你。</p>
+    <textarea id="idea" maxlength="400" placeholder="比如：双人轮流抽牌，每人手里三张，比谁先凑到 21 点；抽牌后可以说一句话挑衅对方。"></textarea>
+    <div class="chips" id="chips">
+      <button class="chip" type="button" data-t="双人轮流下棋，先连成五个的人赢">五子棋变体</button>
+      <button class="chip" type="button" data-t="双人轮流猜数字，范围 1 到 100，每次猜完提示大了还是小了，先猜中的人赢">猜数字</button>
+      <button class="chip" type="button" data-t="双人轮流选一或两颗星星，拿到最后一颗的人赢，可以嘲讽对手">采星游戏</button>
+      <button class="chip" type="button" data-t="两人各选一个词，轮流提问猜对方选了什么，先猜中的赢">猜词对决</button>
+    </div>
+    <div class="bar">
+      <div class="hint">点「交给小鱼」后会跳到与鱼并把要求填进输入框，你按一下发送就行；当前对话直接用，不用另建设置页，也不用重开对话。</div>
+      <div class="acts">
+        <button class="btn small ghost" id="mCancel" type="button">取消</button>
+        <button class="btn small primary" id="mGo" type="button">交给小鱼</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var toastT = null;
+  function toast(t) {
+    var el = $('toast');
+    el.textContent = t;
+    el.classList.add('show');
+    clearTimeout(toastT);
+    toastT = setTimeout(function () { el.classList.remove('show'); }, 2200);
+  }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function goYu(text) {
+    try { localStorage.setItem('yu_draft', text); } catch (e) { toast('浏览器不让存草稿，请手动去与鱼告诉小鱼'); return; }
+    location.href = '/yu';
+  }
+
+  function render(games) {
+    var grid = $('grid');
+    if (!games || !games.length) {
+      grid.innerHTML = '<div class="state" style="grid-column:1/-1">游戏库还是空的，点右上角「自建游戏」让小鱼做一个吧。</div>';
+      $('count').textContent = '0 款';
+      return;
+    }
+    $('count').textContent = games.length + ' 款游戏';
+    grid.innerHTML = games.map(function (g) {
+      var own = !g.example;
+      return '<article class="gcard" data-id="' + esc(g.id) + '">' +
+        '<div class="head"><div class="title">' + esc(g.title || g.id) + '</div>' +
+        '<span class="tag' + (own ? ' own' : '') + '">' + esc(g.tag || (own ? '自建' : '示例')) + '</span></div>' +
+        '<p class="desc">' + esc(g.desc || '这是一款自建小游戏，点开就能玩。') + '</p>' +
+        '<div class="foot">' +
+        '<a class="btn small primary" href="' + esc(g.playUrl || ('/hp/game/' + encodeURIComponent(g.id))) + '">直接玩 →</a>' +
+        '<button class="btn small js-ai" type="button" data-id="' + esc(g.id) + '" data-title="' + esc(g.title || g.id) + '">喊小鱼联机</button>' +
+        (g.kept ? '<span class="keep">已保留</span>' : '') +
+        '</div></article>';
+    }).join('');
+    Array.prototype.forEach.call(grid.querySelectorAll('.js-ai'), function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-title') || b.getAttribute('data-id');
+        goYu('用 HappyPlay 打开《' + t + '》和我联机玩一局，发一张小卡片给我。');
+      });
+    });
+  }
+
+  function load() {
+    fetch('/api/hp/games', { credentials: 'same-origin' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.ok) throw new Error((d && d.error) || '读取失败');
+        render(d.games || []);
+      })
+      .catch(function (e) {
+        $('grid').innerHTML = '<div class="state" style="grid-column:1/-1">游戏库读取失败：' + esc(e.message || e) + '</div>';
+        $('count').textContent = '读取失败';
+      });
+  }
+
+  var mask = $('mask');
+  function openModal() {
+    mask.classList.remove('hidden');
+    setTimeout(function () { $('idea').focus(); }, 30);
+  }
+  function closeModal() { mask.classList.add('hidden'); }
+  $('buildBtn').addEventListener('click', openModal);
+  $('mCancel').addEventListener('click', closeModal);
+  mask.addEventListener('click', function (e) { if (e.target === mask) closeModal(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeModal(); });
+  $('chips').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-t]') : null;
+    if (!b) return;
+    $('idea').value = b.getAttribute('data-t');
+    $('idea').focus();
+  });
+  $('mGo').addEventListener('click', function () {
+    var idea = $('idea').value.trim();
+    if (!idea) { toast('先写一句你想做什么样的游戏'); $('idea').focus(); return; }
+    goYu('用 HappyPlay 给我自建一个小游戏：' + idea + '。做好后存进游戏库，发一张小卡片给我，我们联机玩。');
+  });
+
+  load();
+})();
+</script>
+</body>
+</html>

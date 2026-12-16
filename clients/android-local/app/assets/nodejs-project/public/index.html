@@ -208,14 +208,15 @@
 
   /* 平板宽度：3 列偏挤，降到 2 列 */
   @media(max-width:900px) and (min-width:681px){
-    .grp-cards[data-n="6"],.grp-cards[data-n="5"],.grp-cards[data-n="3"]{grid-template-columns:repeat(2,minmax(0,1fr));}
+    .grp-cards[data-n="9"],.grp-cards[data-n="8"],.grp-cards[data-n="7"],.grp-cards[data-n="6"],.grp-cards[data-n="5"],.grp-cards[data-n="3"]{grid-template-columns:repeat(2,minmax(0,1fr));}
   }
 
   /* 聊天组固定 2 张卡：2 列铺满，避免 auto-fit 多生成空列 */
   .grp-cards[data-n="2"]{grid-template-columns:repeat(2,minmax(0,1fr));}
   /* 游戏组在首页只有 1 张入口卡：单列铺满 */
   .grp-cards[data-n="1"]{grid-template-columns:minmax(0,1fr);}
-  /* 小游戏列表页有 6 张卡：3 列铺满 */
+  /* 小游戏列表页：3 列铺满（9 款时正好 3×3） */
+  .grp-cards[data-n="9"],.grp-cards[data-n="8"],.grp-cards[data-n="7"]{grid-template-columns:repeat(3,minmax(0,1fr));}
   .grp-cards[data-n="6"]{grid-template-columns:repeat(3,minmax(0,1fr));}
   .grp-cards[data-n="5"]{grid-template-columns:repeat(3,minmax(0,1fr));}
   .grp-cards[data-n="4"]{grid-template-columns:repeat(2,minmax(0,1fr));}
@@ -591,6 +592,12 @@
       desc: '双人异地联机。各自写下一个词，轮流提问或猜词，一次只能做一件事；先猜中对方词的人获胜，赢了还能让对方接着猜。',
       accent: '#3a5f9e', soft: '#eaf0fa', grad: 'linear-gradient(135deg,#f2f7ff 0%,#ffffff 72%)',
       icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.8h9.2a2 2 0 0 1 2 2v3.6a2 2 0 0 1-2 2H7.4L4.2 16v-2.6H3a2 2 0 0 1-2-2V7.8a2 2 0 0 1 2-2Z"/><path d="M17.2 9.2h2.4a2 2 0 0 1 2 2v3.4a2 2 0 0 1-2 2h-.7V19l-3.1-2.4h-2.6"/><path d="M7.1 8.7a1.5 1.5 0 1 1 2.2 1.3c-.5.3-.8.6-.8 1.1"/><circle cx="8.6" cy="13" r=".5" fill="currentColor" stroke="none"/></svg>'
+    },
+    {
+      id: 'happyplay', group: 'game', no: '09 / HAPPYPLAY', name: '自建小游戏', href: '/play', go: '自己做一个',
+      desc: '自建单文件小游戏。内置星环四连、暗词对猜、潮汐邮局三个示例，点「自建」告诉小鱼规则，她做好会发小卡片，你们还能联机一起玩。',
+      accent: '#2f7f8c', soft: '#e9f5f5', grad: 'linear-gradient(135deg,#eef8f8 0%,#ffffff 72%)',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="7" width="19" height="10.5" rx="4.5"/><path d="M7.2 10.6v3.2M5.6 12.2h3.2"/><circle cx="15.4" cy="11.3" r=".9" fill="currentColor" stroke="none"/><circle cx="17.6" cy="13.2" r=".9" fill="currentColor" stroke="none"/></svg>'
     }
   ];
 
@@ -598,7 +605,7 @@
      每张游戏卡的编号 / 图标 / 描述 / 落点全部沿用 MODES 里的原值。 */
   var GAMES_ENTRY = {
     id: 'games', href: '#games', no: '03 / GAMES', name: '小游戏', go: '挑一款玩',
-    desc: '万象牌、五子棋、并肩割草、心有灵犀、海龟汤、猜词都收在这里，点开再挑。',
+    desc: '万象牌、五子棋、并肩割草、心有灵犀、海龟汤、猜词、自建小游戏都收在这里，点开再挑。',
     accent: '#5b6b7a', soft: '#eef2f6', grad: 'linear-gradient(135deg,#f5f8fb 0%,#ffffff 72%)',
     icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><rect x="3.5" y="3.5" width="7" height="7" rx="2"/><rect x="13.5" y="3.5" width="7" height="7" rx="2"/><rect x="3.5" y="13.5" width="7" height="7" rx="2"/><rect x="13.5" y="13.5" width="7" height="7" rx="2"/></svg>'
   };

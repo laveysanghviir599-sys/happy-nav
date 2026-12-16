@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>暗词对猜</title>
+<style>
+:root{
+  --bg:#0b1020;--card:#182240;--line:#2a3660;
+  --txt:#e9eefc;--dim:#8e9ac0;--me:#f5c669;--ai:#b79cff;--ok:#4ade80;--no:#fb7185;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:radial-gradient(120% 80% at 50% 0%,#1a2444 0%,var(--bg) 55%);color:var(--txt);
+  font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",system-ui,sans-serif}
+#app{display:flex;flex-direction:column;height:100%;max-width:560px;margin:0 auto;position:relative;padding-bottom:22px}
+#board{flex:1;display:flex;flex-direction:column;min-height:0}
+header{padding:14px 18px 11px;border-bottom:1px solid var(--line);flex:none}
+header .t{font-size:18px;font-weight:700;letter-spacing:.5px}
+header .s{font-size:12.5px;color:var(--dim);margin-top:3px;display:flex;justify-content:space-between;gap:10px}
+header .s b{color:var(--me);font-weight:600}
+header .s .sc{color:#c9d2ee;font-variant-numeric:tabular-nums}
+.scroll{flex:1;overflow-y:auto;padding:14px 16px 8px;display:flex;flex-direction:column;gap:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.card p{margin:0 0 8px}
+.card p:last-child{margin-bottom:0}
+.hl{font-weight:700;font-size:15px}
+.dim{color:var(--dim);font-size:13px;line-height:1.65}
+ul.dim{margin:6px 0 0;padding-left:18px}
+ul.dim li{margin:4px 0}
+.row{display:flex;gap:8px;margin-top:10px}
+input{flex:1;min-width:0;background:#0d1428;border:1px solid var(--line);color:var(--txt);
+  border-radius:10px;padding:12px 13px;font-size:15px;outline:none}
+input:focus{border-color:#4d5f9c;box-shadow:0 0 0 3px rgba(90,110,190,.15)}
+input::placeholder{color:#5c6893}
+button{font:inherit;border:0;border-radius:10px;padding:12px 16px;cursor:pointer;font-weight:600;
+  background:#243055;color:var(--txt);transition:transform .06s,filter .12s}
+button:active{transform:scale(.97)}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.primary{background:linear-gradient(180deg,#f7d085,#e8ae4a);color:#241a05}
+button.warn{background:linear-gradient(180deg,#c3a6ff,#9a78f0);color:#170a33}
+button.ghost{background:#1c2748;color:var(--dim);font-weight:500;padding:12px 14px}
+.msg{max-width:86%;padding:9px 13px;border-radius:14px;font-size:14.5px}
+.msg.me{align-self:flex-end;background:#2a3357;border-bottom-right-radius:4px}
+.msg.ai{align-self:flex-start;background:#1d2543;border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg .who{font-size:11px;letter-spacing:.5px;color:var(--dim);margin-bottom:2px}
+.msg.me .who{color:#c9b98a}
+.msg.ai .who{color:#a99cf0}
+.msg .txt{word-break:break-word}
+.ansline{margin-top:5px}
+.ans{font-size:11.5px;padding:2px 8px;border-radius:999px;background:#0f1730;color:var(--dim);display:inline-block}
+.ans.ok{background:rgba(74,222,128,.14);color:var(--ok)}
+.ans.no{background:rgba(251,113,133,.14);color:var(--no)}
+.ans.pending{background:rgba(245,198,105,.14);color:var(--me)}
+.panel{flex:none;border-top:1px solid var(--line);padding:12px 16px 14px;background:linear-gradient(180deg,rgba(11,16,32,.4),rgba(11,16,32,.95))}
+.ask{font-size:13.5px;color:var(--me);margin-bottom:8px;word-break:break-word}
+.chiprow{display:flex;gap:8px;margin-bottom:10px}
+.chip{flex:1;background:#1b2444;border:1px solid var(--line);color:var(--dim);padding:10px 0;font-size:14px}
+.chip.on{background:rgba(245,198,105,.16);border-color:#e2b25e;color:var(--me)}
+.wait{font-size:13px;color:var(--dim);text-align:center;padding:6px 0}
+#status{position:fixed;left:0;right:0;bottom:0;pointer-events:none;text-align:center;
+  font-size:12px;color:#7c88ad;padding:5px}
+.big{font-size:20px;font-weight:800;text-align:center;letter-spacing:1px}
+.mid{text-align:center;color:var(--dim);font-size:13.5px;margin-top:6px}
+.reveal{display:flex;gap:10px;margin-top:14px}
+.reveal div{flex:1;background:#0f1730;border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.reveal .k{font-size:11px;color:var(--dim)}
+.reveal .v{font-size:17px;font-weight:700;margin-top:2px}
+.score{display:flex;justify-content:center;gap:26px;margin-top:10px;font-variant-numeric:tabular-nums}
+.score .k{font-size:11px;color:var(--dim)}
+.score .v{font-size:24px;font-weight:800}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="board"></div>
+  <div id="status"></div>
+</div>
+<script>
+// Helpers use JSON-safe state and never execute user text as markup.
+window.HappyKit=Object.freeze({
+  normalize(value){
+    return String(value??'').normalize('NFKC').toLowerCase().replace(/[\s\p{P}]/gu,'')
+  },
+  escape(value){
+    return String(value).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+  },
+  shuffle(items,random=Math.random){
+    const copy=[...items]
+    for(let i=copy.length-1;i>0;--i){
+      const j=Math.floor(random()*(i+1))
+      ;[copy[i],copy[j]]=[copy[j],copy[i]]
+    }
+    return copy
+  },
+  draw(items,used=[],random=Math.random){
+    if(!items.length)throw Error('Empty deck')
+    let pool=items.filter(x=>!used.includes(x))
+    if(!pool.length)pool=items.filter(x=>x!==used.at(-1))
+    return pool.length?pool[Math.floor(random()*pool.length)]:items[0]
+  },
+  award(state,winner){
+    if(!['agent','human'].includes(winner))throw Error('Invalid winner')
+    const score={human:0,agent:0,...state.score}
+    score[winner]++
+    return {...state,score,streak:{who:winner,count:state.streak?.who===winner?state.streak.count+1:1}}
+  },
+  round(state){return {turn:'round',actions:['next','end'],state}},
+  over(state){return {turn:'over',actions:[],state}},
+  button(label,onClick,disabled=false){
+    const button=document.createElement('button')
+    button.type='button'
+    button.textContent=label
+    button.disabled=disabled
+    button.addEventListener('click',onClick)
+    return button
+  }
+})
+
+// The HTML owns the rules. Only publish immutable JSON snapshots.
+window.HappyPlay = function({initial, render, apply, bot, status, saveKey, observe, rematch}) {
+  let live=(location.protocol==='http:'||location.protocol==='https:') && /^\/[0-9a-f]{48}\/$/.test(location.pathname)
+  let frame, busy=true, generation=0, submitting=false
+  let inflight=null
+  async function post(route, body) {
+    if(inflight)try{inflight.abort()}catch{}
+    const c=new AbortController(); inflight=c
+    const timer=setTimeout(()=>c.abort(),60000)
+    try{
+      const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(body),signal:c.signal})
+      if(!res.ok) throw Error('同步失败 '+res.status)
+      return await res.json()
+    }finally{clearTimeout(timer);if(inflight===c)inflight=null}
+  }
+  async function push(snapshot){
+    try{return await post('sync',snapshot)}
+    catch(e){await new Promise(x=>setTimeout(x,800));return post('sync',snapshot)}
+  }
+  function draw(){
+    render(structuredClone(frame),busy,live)
+  }
+  function next(move,say){
+    if (!frame.actions.includes(move)) throw Error('无效动作')
+    if(typeof say!=='string'||[...say].length>500)throw Error('消息不能超过 500 个字符')
+    const result=apply(structuredClone(frame),move,say)
+    return {...result,revision:frame.revision+1}
+  }
+  function failed(e){
+    busy=true
+    draw()
+    status(e.message+' · 正在重新同步')
+    if(!live)return
+    post('sync',{resume:true}).then(r=>{
+      const s=r&&r.frame
+      if(!s)return status(e.message+' · 请刷新')
+      frame=s
+      busy=!['human','round'].includes(frame.turn)
+      draw()
+      status(busy?'等待 Agent 行动…':'轮到你了')
+    }).catch(()=>status(e.message+' · 请刷新'))
+  }
+  async function run(current,resumed=false,reset=false) {
+    const id=++generation
+    frame=current
+    busy=true
+    draw()
+    try{
+      if(live && !resumed){
+        const snapshot=observe?{...frame,agentState:observe(structuredClone(frame))}:frame
+        await push(reset?{...snapshot,reset:true}:snapshot)
+      }
+      if(id!==generation)return
+      if(!live && saveKey)try{localStorage.setItem(saveKey,JSON.stringify(frame))}catch{}
+      busy=!['human','round'].includes(frame.turn)
+      draw()
+      if(frame.turn==='over'){status('本局结束');return}
+      if(frame.turn==='round'){status('本轮结束，选择下一轮或结束本局');return}
+      if(!busy){status('轮到你了');return}
+      status(live?'等待 Agent 行动…':'离线对手正在思考…')
+      if(!live){
+        await new Promise(r=>setTimeout(r,540))
+        if(id===generation){
+          const decision=bot(structuredClone(frame))
+          const {move,say=''}=typeof decision==='string'?{move:decision}:decision
+          return run(next(move,say))
+        }
+        return
+      }
+      while(id===generation){
+        await new Promise(x=>setTimeout(x,1400))
+        if(id!==generation)return
+        let r=null
+        try{ r=await post('sync',{resume:true}) }catch(e){ r=null }
+        if(id!==generation)return
+        if(!r){await new Promise(x=>setTimeout(x,1200));continue}
+        if(r.action&&r.action.revision===frame.revision)return run(next(r.action.move,r.action.say))
+        if(r.frame&&r.frame.revision!==frame.revision)return run(r.frame,true)
+      }
+    }catch(e){if(id===generation)failed(e)}
+  }
+  async function start(){
+    let saved
+    if(live){
+      try{
+        saved=(await post('sync',{resume:true})).frame
+        if(saved)delete saved.agentState
+      }
+      catch(e){frame={...initial(),revision:0};failed(e);return}
+    }else if(saveKey){
+      try{saved=JSON.parse(localStorage.getItem(saveKey))}catch{}
+    }
+    run(saved||{...initial(),revision:0},!!saved)
+  }
+  start()
+  return {
+    play(move,text=''){
+      if(submitting||!frame||!['human','round'].includes(frame.turn)||!frame.actions.includes(move))return
+      submitting=true
+      Promise.resolve().then(()=>run(next(move,String(text)))).finally(()=>{submitting=false})
+    },
+    reset(){
+      if(!frame||live&&frame.turn!=='over')return
+      const fresh=rematch?rematch(structuredClone(frame)):initial()
+      return run({...fresh,revision:live?frame.revision+1:0},false,live)
+    },
+    offline(){
+      if(live&&frame){
+        post('leave',{}).catch(()=>{})
+        live=false
+        run(frame.turn==='over'?{...initial(),revision:0}:frame)
+      }
+    }
+  }
+}
+
+</script>
+<script>
+const WORDS=[
+  {w:'熊猫',animal:1,food:0,big:1,indoor:0},
+  {w:'猫',animal:1,food:0,big:0,indoor:1},
+  {w:'蚂蚁',animal:1,food:0,big:0,indoor:0},
+  {w:'大象',animal:1,food:0,big:1,indoor:0},
+  {w:'金鱼',animal:1,food:0,big:0,indoor:1},
+  {w:'鸽子',animal:1,food:0,big:0,indoor:0},
+  {w:'西瓜',animal:0,food:1,big:1,indoor:0},
+  {w:'饺子',animal:0,food:1,big:0,indoor:1},
+  {w:'苹果',animal:0,food:1,big:0,indoor:1},
+  {w:'火锅',animal:0,food:1,big:1,indoor:1},
+  {w:'面包',animal:0,food:1,big:0,indoor:1},
+  {w:'鸡蛋',animal:0,food:1,big:0,indoor:1},
+  {w:'手机',animal:0,food:0,big:0,indoor:1},
+  {w:'眼镜',animal:0,food:0,big:0,indoor:1},
+  {w:'雨伞',animal:0,food:0,big:1,indoor:0},
+  {w:'冰箱',animal:0,food:0,big:1,indoor:1},
+  {w:'铅笔',animal:0,food:0,big:0,indoor:1},
+  {w:'钥匙',animal:0,food:0,big:0,indoor:1}
+];
+const BANK=[
+  {q:'是动物吗？',k:'animal'},
+  {q:'能吃吗？',k:'food'},
+  {q:'比手掌大吗？',k:'big'},
+  {q:'平时在室内能见到吗？',k:'indoor'}
+];
+let humanAns='-',draft='',lastFrame=null,game=null,liveMode=false;
+
+const {normalize:norm,escape:esc}=HappyKit;
+const ansText=a=>a==='Y'?'是':a==='N'?'否':a==='U'?'说不好':'—';
+
+function pickWord(used){
+  return HappyKit.draw(WORDS.map(w=>w.w),used);
+}
+
+function initial(){
+  const w=pickWord([]);
+  return {turn:'human',actions:['start'],state:{
+    phase:'setup',round:1,score:{human:0,agent:0},myWord:w,used:[w],
+    log:[],pending:null,roundResult:null,over:null
+  }};
+}
+
+function botAnswer(q,mine){
+  const s=String(q||'');
+  if(/动物|生物|活物|宠物/.test(s))return mine.animal?'Y':'N';
+  if(/吃|食物|能咽/.test(s))return mine.food?'Y':'N';
+  if(/大|尺寸|沉|重/.test(s))return mine.big?'Y':'N';
+  if(/室内|屋里|家里|房间/.test(s))return mine.indoor?'Y':'N';
+  return 'U';
+}
+
+function botChoose(st){
+  const mine=WORDS.find(w=>w.w===st.myWord)||{animal:0,food:0,big:0,indoor:0};
+  let ans='-';
+  if(st.pending&&st.pending.who==='human')ans=botAnswer(st.pending.text,mine);
+  let cand=WORDS.slice();
+  (st.log||[]).forEach(e=>{
+    if(e.who==='agent'&&e.kind==='ask'&&e.ans&&e.ans!=='U'){
+      const q=BANK.find(b=>b.q===e.text);
+      if(q)cand=cand.filter(w=>(e.ans==='Y')===!!w[q.k]);
+    }
+  });
+  const wrong=new Set(st.log.filter(e=>e.who==='agent'&&e.kind==='guess').map(e=>norm(e.text)));
+  cand=cand.filter(w=>!wrong.has(norm(w.w)));
+  if(!cand.length)cand=WORDS.filter(w=>!wrong.has(norm(w.w)));
+  if(!cand.length)return {ans,kind:'ask',text:'词库里没找到，你的词属于日用品吗？'};
+  const asked=(st.log||[]).filter(e=>e.who==='agent'&&e.kind==='ask').map(e=>e.text);
+  if(cand.length<=1||asked.length>=BANK.length){
+    return {ans,kind:'guess',text:cand[0].w};
+  }
+  let best=null,bs=-1;
+  BANK.forEach(b=>{
+    if(asked.includes(b.q))return;
+    const t=cand.filter(w=>w[b.k]).length;
+    const s=Math.min(t,cand.length-t);
+    if(s>bs){bs=s;best=b}
+  });
+  if(!best)return {ans,kind:'guess',text:cand[0].w};
+  return {ans,kind:'ask',text:best.q};
+}
+
+function apply(frame,move,say){
+  const st=JSON.parse(JSON.stringify(frame.state));
+  let body=String(say||'').trim();
+
+  if(st.phase==='setup'){
+    if(move!=='start')throw Error('无效动作');
+    if(!body)throw Error('先写下你想让我猜的词');
+    if(body.length>8)throw Error('换个短点的词');
+    st.humanWord=body;
+    st.phase='play';st.log=[];st.pending=null;st.roundResult=null;
+    const first=(st.round%2===1)?'human':'agent';
+    return {turn:first,actions:['q','g'],state:st};
+  }
+
+  if(st.phase==='round'){
+    if(move==='next'){
+      const nw=pickWord(st.used||[]);
+      st.round=(st.round||1)+1;
+      st.phase='setup';
+      st.used=st.used.length>=WORDS.length?[nw]:[...st.used,nw];
+      st.myWord=nw;
+      st.log=[];st.pending=null;st.roundResult=null;
+      delete st.humanWord;
+      return {turn:'human',actions:['start'],state:st};
+    }
+    if(move==='end'){
+      st.phase='over';
+      st.over={score:st.score};
+      return HappyKit.over(st);
+    }
+    throw Error('无效动作');
+  }
+
+  if(st.phase!=='play')throw Error('本局已结束');
+
+  const actor=frame.turn==='human'?'human':'agent';
+  let ans='-',text=body,kind=move==='g'?'guess':'ask';
+  const i=text.indexOf('|');
+  if(i>=0){ans=text.slice(0,i).trim().toUpperCase();text=text.slice(i+1).trim()}
+  if(!['Y','N','U'].includes(ans))ans='-';
+  if(!norm(text))throw Error('先写一句问题，或直接写你要猜的词');
+  if(st.log.length>=64)st.log=st.log.slice(-48);
+
+  if(st.pending&&st.pending.who!==actor){
+    const e=st.log.find(x=>x.id===st.pending.id);
+    if(e)e.ans=(ans==='-'?'U':ans);
+    st.pending=null;
+  }
+
+  if(kind==='guess'){
+    const target=actor==='agent'?st.humanWord:st.myWord;
+    const ok=norm(text)===norm(target);
+    st.log.push({id:'e'+Math.random().toString(16).slice(2,10),who:actor,kind:'guess',text,ok});
+    if(ok){
+      st.phase='round';
+      st.roundResult={winner:actor,agentWord:st.myWord,humanWord:st.humanWord};
+      st.pending=null;
+      return HappyKit.round(HappyKit.award(st,actor));
+    }
+  }else{
+    const id='e'+Math.random().toString(16).slice(2,10);
+    st.log.push({id,who:actor,kind:'ask',text,ans:null});
+    st.pending={who:actor,id,text};
+  }
+  return {turn:actor==='human'?'agent':'human',actions:['q','g'],state:st};
+}
+
+function observe(f){
+  const st=f.state||{};
+  return {
+    rules:'myWord 是你持有的词，不能泄露。先回答玩家的问题，再猜玩家的词。move=q 提问或 g 猜词。say 用 Y|问题、N|问题、U|问题 或 Y|猜词 等格式。无待答问题用 -|内容。新一轮重新推断。',
+    phase:st.phase,round:st.round,score:st.score,myWord:st.myWord,
+    pending:st.pending?{who:st.pending.who,text:st.pending.text}:null,
+    log:(st.log||[]).slice(-12).map(e=>({who:e.who,kind:e.kind,text:e.text,ans:e.ans,ok:e.ok})),
+    result:st.roundResult,over:st.over
+  };
+}
+
+function logHTML(st){
+  if(!st.log||!st.log.length)return '<div class="mid">还没有人开口。先问一个能用“是/否”回答的问题。</div>';
+  return st.log.map(e=>{
+    const who=e.who==='human'?'你':'对手';
+    const cls=e.who==='human'?'me':'ai';
+    if(e.kind==='guess'){
+      const tag=e.ok?'<span class="ans ok">猜中</span>':'<span class="ans no">没中</span>';
+      return '<div class="msg '+cls+'"><div class="who">'+who+' · 猜词</div><div class="txt">'+esc(e.text)+'</div><div class="ansline">'+tag+'</div></div>';
+    }
+    const a=e.ans?('<span class="ans'+(e.ans==='Y'?' ok':e.ans==='N'?' no':'')+'">'+ansText(e.ans)+'</span>'):'<span class="ans pending">待回答</span>';
+    return '<div class="msg '+cls+'"><div class="who">'+who+' · 提问</div><div class="txt">'+esc(e.text)+'</div><div class="ansline">'+a+'</div></div>';
+  }).join('');
+}
+
+function head(st){
+  const sc=st.score||{human:0,agent:0};
+  return '<header><div class="t">暗词对猜</div><div class="s"><span>第 '+(st.round||1)+' 轮 · 你的词 <b>'+
+    esc(st.phase==='setup'?'待填写':(st.humanWord||'？'))+'</b></span><span class="sc">你 '+sc.human+' : '+sc.agent+' 对手</span></div></header>';
+}
+
+function render(f,busy,live){
+  liveMode=live;
+  lastFrame=f;
+  const st=f.state||{};
+  const board=document.getElementById('board');
+  const myTurn=['human','round'].includes(f.turn)&&!busy;
+
+  if(st.phase==='setup'){
+    board.innerHTML=head(st)+
+      '<div class="scroll">'+
+        '<div class="card"><p class="hl">第 '+(st.round||1)+' 轮 · 写下你要让我猜的词</p>'+
+        '<p class="dim">写一个不超过 8 个字的名词，别填隐私信息。'+(live?'本轮结算前，对手的读盘接口不显示你的词。':'离线对手只认识内置词库，建议点随机。')+'</p>'+
+        '<div class="row"><input id="w" maxlength="8" placeholder="例如：西瓜" value="'+esc(draft||'')+'">'+
+        '<button class="ghost" data-act="rand" '+(myTurn?'':'disabled')+'>随机</button></div>'+
+        '<div class="row"><button class="primary" data-act="start" style="flex:1" '+(myTurn?'':'disabled')+'>开始这一轮</button></div></div>'+
+        '<div class="card"><p class="hl">规则</p><ul class="dim">'+
+        '<li>双方各持一个秘密词，轮流提问，问题只能用「是 / 否」回答。</li>'+
+        '<li>每一手：先回答对方的问题，再问一个新问题，或者直接猜词。</li>'+
+        '<li>猜中即胜一轮；猜错就失去这一手，轮到对方。</li>'+
+        '<li>一轮结束接着下一轮，比分累加，你说停才停。</li></ul></div>'+
+      '</div>';
+    return;
+  }
+
+  if(st.phase==='round'){
+    const r=st.roundResult||{};
+    const win=r.winner==='human';
+    board.innerHTML=head(st)+
+      '<div class="scroll"><div class="card">'+
+        '<div class="big" style="color:'+(win?'var(--me)':'var(--ai)')+'">'+(win?'这一轮你赢了':'这一轮我赢了')+'</div>'+
+        '<div class="mid">我的词是「'+esc(r.agentWord||'')+'」，你的词是「'+esc(r.humanWord||'')+'」</div>'+
+        '<div class="score"><div><div class="k">你</div><div class="v" style="color:var(--me)">'+((st.score||{}).human||0)+'</div></div>'+
+        '<div><div class="k">我</div><div class="v" style="color:var(--ai)">'+((st.score||{}).agent||0)+'</div></div></div>'+
+      '</div>'+
+      '<div class="card"><p class="hl">这一轮的问答</p><div style="display:flex;flex-direction:column;gap:8px">'+logHTML(st)+'</div></div>'+
+      '<div class="row" style="margin:0 2px"><button class="primary" data-act="next" style="flex:1" '+(myTurn?'':'disabled')+'>下一轮</button>'+
+      '<button class="ghost" data-act="end" '+(myTurn?'':'disabled')+'>结束本局</button></div></div>';
+    return;
+  }
+
+  if(st.phase==='over'){
+    const sc=st.over&&st.over.score?st.over.score:(st.score||{human:0,agent:0});
+    board.innerHTML='<header><div class="t">对局结束</div><div class="s"><span>共 '+(st.round||1)+' 轮</span></div></header>'+
+      '<div class="scroll"><div class="card"><div class="big">'+(sc.human>sc.agent?'你赢了':sc.human<sc.agent?'我赢了':'平局')+'</div>'+
+      '<div class="score"><div><div class="k">你</div><div class="v" style="color:var(--me)">'+sc.human+'</div></div>'+
+      '<div><div class="k">我</div><div class="v" style="color:var(--ai)">'+sc.agent+'</div></div></div></div>'+
+      '<div class="row"><button class="primary" data-act="again" style="flex:1">再来一局 · 保留比分</button></div>'+
+      '</div>';
+    return;
+  }
+
+  const need=st.pending&&st.pending.who==='agent'?st.pending:null;
+  const lock=myTurn?'':'disabled';
+  let panel='';
+  if(need){
+    panel+='<div class="ask">对手问：'+esc(need.text)+'</div>'+
+      '<div class="chiprow">'+['Y','N','U'].map(k=>'<button class="chip'+(humanAns===k?' on':'')+'" data-ans="'+k+'" '+lock+'>'+ansText(k)+'</button>').join('')+'</div>';
+  }
+  if(myTurn){
+    panel+='<div class="row"><input id="w" maxlength="60" placeholder="'+(need?'答完，再问一句或直接猜词':'问一句「是/否」问题，或直接猜词')+'" value="'+esc(draft||'')+'"></div>'+
+      '<div class="row"><button class="primary" data-act="q" style="flex:1">提问</button><button class="warn" data-act="g" style="flex:1">猜词</button></div>';
+  }else{
+    panel+='<div class="wait">等待对手行动…</div>';
+  }
+
+  board.innerHTML=head(st)+
+    '<div class="scroll" id="log">'+logHTML(st)+'</div>'+
+    '<div class="panel">'+panel+'</div>';
+  const lg=document.getElementById('log');
+  if(lg)lg.scrollTop=lg.scrollHeight;
+}
+
+function status(text){
+  const el=document.getElementById('status');
+  if(el)el.textContent=text||'';
+}
+
+document.getElementById('app').addEventListener('click',e=>{
+  const b=e.target.closest('button');
+  if(!b||b.disabled)return;
+  if(b.dataset.ans){humanAns=b.dataset.ans;render(lastFrame,false,liveMode);return;}
+  const act=b.dataset.act;
+  if(act==='rand'){draft=pickWord([]);render(lastFrame,false,liveMode);return;}
+  if(act==='again'){draft='';humanAns='-';game.reset();return;}
+  if(act==='start'||act==='q'||act==='g'){
+    if(act!=='start'&&act!=='again'&&lastFrame&&lastFrame.state.pending&&lastFrame.state.pending.who==='agent'&&humanAns==='-'){
+      status('先回答对手的问题');return;
+    }
+    try{
+      const payload=act==='start'?draft:(humanAns+'|'+draft);
+      const oldDraft=draft,oldAns=humanAns;
+      humanAns='-';draft='';
+      try{game.play(act,payload)}catch(err){draft=oldDraft;humanAns=oldAns;throw err}
+    }catch(err){status(err.message)}
+    return;
+  }
+  if(act==='next'||act==='end'){
+    try{game.play(act)}catch(err){status(err.message)}
+  }
+});
+
+document.getElementById('app').addEventListener('input',e=>{
+  if(e.target.id==='w')draft=e.target.value;
+});
+
+function bot({state}){
+  const b=botChoose(state);
+  return {move:b.kind==='ask'?'q':'g',say:b.ans+'|'+b.text};
+}
+function rematch({state}){
+  return apply({state:{...state,phase:'round',over:null}},'next','');
+}
+game=HappyPlay({initial,apply,bot,render,status,observe,rematch,saveKey:'word-duel-v3'});
+</script>
+</body>
+</html>
