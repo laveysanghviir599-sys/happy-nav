@@ -28,12 +28,11 @@ module.exports = function createHappyPlay(ctx) {
   const { DATA, PUBLIC, json, send, readBody, AUTH, YU, isLocal } = ctx;
   const GAMES_DIR = process.env.HP_GAMES_DIR || path.join(PUBLIC, 'happyplay', 'games');
   const MANIFEST = path.join(GAMES_DIR, 'manifest.json');
-  const HP_DATA = path.join(DATA, 'happyplay');
   const MAX_GAME_BYTES = 5 * 1024 * 1024;
   const ID_RE = /^[a-z0-9_-]{1,40}$/;
   const ROOM_RE = /^[0-9a-f]{48}$/;
 
-  try { fs.mkdirSync(GAMES_DIR, { recursive: true }); fs.mkdirSync(HP_DATA, { recursive: true }); } catch (e) {}
+  try { fs.mkdirSync(GAMES_DIR, { recursive: true }); } catch (e) {}
 
   const rooms = new Map();   /* roomId(48hex) → { room, origin, control, gameId, title, createdAt, close } */
 
